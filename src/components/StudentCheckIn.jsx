@@ -2,6 +2,7 @@
 // Rediseño visual inspirado en la maqueta: Banner de ondas, tarjeta flotante y tarjetas de nivel redondeadas
 
 import React, { useState, useMemo, useRef } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { 
   CheckCircle2, 
@@ -30,7 +31,28 @@ const INSPIRATIONAL_VERSES = [
   { text: '«Esforzaos y cobrad ánimo; no temáis, ni tengáis miedo... porque Jehová tu Dios va contigo.»', ref: 'Deuteronomio 31:6' }
 ];
 
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.09,
+      delayChildren: 0.05
+    }
+  }
+};
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 22 },
+  visible: { 
+    opacity: 1, 
+    y: 0, 
+    transition: { type: 'spring', damping: 22, stiffness: 260 } 
+  }
+};
+
 export default function StudentCheckIn({ data }) {
+  const shouldReduceMotion = useReducedMotion();
   const { levels = [], students = [], teachers = [] } = data;
   const formRef = useRef(null);
 
@@ -153,21 +175,24 @@ export default function StudentCheckIn({ data }) {
 
   return (
     <div>
-      {/* 1. HERO WAVE BANNER (Exacto al estilo de la maqueta de referencia) */}
+      {/* 1. HERO WAVE BANNER CON TARJETA FLOTANTE Y ONDAS ORGÁNICAS */}
       <section className="hero-wave-banner">
-        {/* Gráficos vectoriales de ondas orgánicas en los colores de la paleta */}
+        {/* Gráficos vectoriales de ondas con movimiento sutil */}
         <svg className="hero-wave-svg" viewBox="0 0 1000 360" preserveAspectRatio="none">
           <path
+            className="wave-animated-1"
             d="M-50,220 C180,140 280,310 520,200 C740,110 840,290 1050,180 L1050,360 L-50,360 Z"
             fill="#B9DEF8"
             opacity="0.6"
           />
           <path
+            className="wave-animated-2"
             d="M-50,270 C220,190 320,340 560,240 C780,160 880,330 1050,230 L1050,360 L-50,360 Z"
             fill="#CFE7FF"
             opacity="0.8"
           />
           <path
+            className="wave-animated-1"
             d="M-50,300 C150,260 350,350 600,280 C800,210 900,340 1050,280 L1050,360 L-50,360 Z"
             fill="#FFF3E6"
             opacity="0.7"
@@ -179,6 +204,7 @@ export default function StudentCheckIn({ data }) {
           />
           {/* Ondas suaves de contorno */}
           <path
+            className="wave-animated-2"
             d="M-20,230 C200,160 300,320 530,220 C760,130 850,300 1020,200"
             fill="none"
             stroke="#9BC8EF"
@@ -187,6 +213,7 @@ export default function StudentCheckIn({ data }) {
             opacity="0.5"
           />
           <path
+            className="wave-animated-1"
             d="M-20,250 C230,180 330,330 570,240 C790,170 870,320 1020,230"
             fill="none"
             stroke="#C4E7D7"
@@ -196,8 +223,12 @@ export default function StudentCheckIn({ data }) {
           />
         </svg>
 
-        {/* Tarjeta Flotante Blanca Central (Idéntica a la maqueta) */}
-        <div className="hero-floating-card">
+        {/* Tarjeta Flotante Blanca Central con micro-animación de respiración */}
+        <motion.div
+          className="hero-floating-card"
+          animate={shouldReduceMotion ? {} : { y: [0, -7, 0] }}
+          transition={{ repeat: Infinity, duration: 6, ease: "easeInOut" }}
+        >
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#5A8DBA', fontSize: '0.82rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
             <Calendar size={14} /> {formattedToday}
           </div>
@@ -208,17 +239,26 @@ export default function StudentCheckIn({ data }) {
             Creciendo en fe, palabra y servicio. Confirma tu asistencia a la clase de hoy con tu teléfono móvil.
           </p>
 
-          <button
+          <motion.button
             type="button"
             className="btn-pill-warm"
             onClick={scrollToForm}
+            whileHover={shouldReduceMotion ? {} : { scale: 1.04, boxShadow: "0 8px 24px rgba(246, 211, 169, 0.7)" }}
+            whileTap={shouldReduceMotion ? {} : { scale: 0.96 }}
           >
-            Fichar Asistencia <ArrowDown size={18} />
-          </button>
-        </div>
+            <span>Fichar Asistencia</span>
+            <motion.span
+              animate={shouldReduceMotion ? {} : { y: [0, 4, 0] }}
+              transition={{ repeat: Infinity, duration: 1.6, ease: "easeInOut" }}
+              style={{ display: 'inline-flex' }}
+            >
+              <ArrowDown size={18} />
+            </motion.span>
+          </motion.button>
+        </motion.div>
       </section>
 
-      {/* 2. TARJETAS DE NIVELES (Estilo 3 Tarjetas Redondeadas de la Maqueta) */}
+      {/* 2. TARJETAS DE NIVELES CON APARICIÓN ESCALONADA Y FEEDBACK TÁCTIL */}
       <section>
         <div style={{ textAlign: 'center', marginBottom: '18px' }}>
           <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -226,7 +266,12 @@ export default function StudentCheckIn({ data }) {
           </span>
         </div>
 
-        <div className="levels-cards-grid">
+        <motion.div
+          className="levels-cards-grid"
+          variants={containerVariants}
+          initial={shouldReduceMotion ? false : "hidden"}
+          animate="visible"
+        >
           {levels.map((level, idx) => {
             const isSelected = selectedLevelId === level.id;
             const levelTeachers = teachers.filter(t => 
@@ -234,8 +279,11 @@ export default function StudentCheckIn({ data }) {
             );
 
             return (
-              <div
+              <motion.div
                 key={level.id}
+                variants={cardVariants}
+                whileHover={shouldReduceMotion ? {} : { y: -5, boxShadow: "0 12px 28px rgba(127, 183, 230, 0.32)" }}
+                whileTap={shouldReduceMotion ? {} : { scale: 0.98 }}
                 className={`level-card-mockup ${isSelected ? 'selected' : ''}`}
                 onClick={() => {
                   setSelectedLevelId(level.id);
@@ -245,7 +293,12 @@ export default function StudentCheckIn({ data }) {
               >
                 {/* Círculo de icono */}
                 <div className="level-card-icon-circle">
-                  {getLevelIcon(idx)}
+                  <motion.div
+                    animate={isSelected && !shouldReduceMotion ? { scale: [1, 1.18, 1] } : {}}
+                    transition={{ duration: 0.3 }}
+                  >
+                    {getLevelIcon(idx)}
+                  </motion.div>
                 </div>
 
                 {/* Título de la tarjeta */}
@@ -271,10 +324,12 @@ export default function StudentCheckIn({ data }) {
                   )}
                 </div>
 
-                {/* Botón en pastilla de la tarjeta (como 'Learn More' en la maqueta) */}
-                <button
+                {/* Botón en pastilla de la tarjeta */}
+                <motion.button
                   type="button"
                   className="card-learn-more-btn"
+                  whileHover={shouldReduceMotion ? {} : { scale: 1.04 }}
+                  whileTap={shouldReduceMotion ? {} : { scale: 0.95 }}
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedLevelId(level.id);
@@ -284,15 +339,21 @@ export default function StudentCheckIn({ data }) {
                   }}
                 >
                   {isSelected ? '✓ Seleccionado' : 'Elegir Nivel'}
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       </section>
 
-      {/* 3. FORMULARIO DE FICHAJE (Tarjeta Limpia y Estilizada) */}
-      <section ref={formRef} className="checkin-form-card">
+      {/* 3. FORMULARIO DE FICHAJE CON FEEDBACK REACTIVO */}
+      <motion.section
+        ref={formRef}
+        className="checkin-form-card"
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '20px', borderBottom: '1.5px solid var(--border-card)', paddingBottom: '16px' }}>
           <div>
             <h3 style={{ fontSize: '1.35rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -308,43 +369,61 @@ export default function StudentCheckIn({ data }) {
           </span>
         </div>
 
-        {/* Mensaje de ya fichado hoy */}
-        {alreadyCheckedIn && (
-          <div style={{
-            padding: '16px 20px',
-            borderRadius: 'var(--radius-md)',
-            marginBottom: '20px',
-            background: 'var(--success-bg)',
-            border: '1.5px solid rgba(16, 185, 129, 0.4)',
-            textAlign: 'center'
-          }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--success-text)', fontWeight: '700', fontSize: '1.05rem', marginBottom: '4px' }}>
-              <CheckCircle2 size={22} /> ¡Ya has registrado tu asistencia hoy!
-            </div>
-            <p style={{ color: '#065F46', fontSize: '0.9rem' }}>
-              Hola <strong>{alreadyCheckedIn.student.name}</strong>, tu asistencia quedó confirmada a las <strong>{alreadyCheckedIn.time}</strong> en {currentLevel?.name}. ¡Que tengas una excelente clase!
-            </p>
-          </div>
-        )}
+        {/* Mensaje de ya fichado hoy con transición suave */}
+        <AnimatePresence>
+          {alreadyCheckedIn && (
+            <motion.div
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0, y: -10 }}
+              animate={{ opacity: 1, height: 'auto', y: 0 }}
+              exit={{ opacity: 0, height: 0, y: -10 }}
+              transition={{ duration: 0.3 }}
+              style={{
+                padding: '16px 20px',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '20px',
+                background: 'var(--success-bg)',
+                border: '1.5px solid rgba(16, 185, 129, 0.4)',
+                textAlign: 'center',
+                overflow: 'hidden'
+              }}
+            >
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--success-text)', fontWeight: '700', fontSize: '1.05rem', marginBottom: '4px' }}>
+                <CheckCircle2 size={22} /> ¡Ya has registrado tu asistencia hoy!
+              </div>
+              <p style={{ color: '#065F46', fontSize: '0.9rem' }}>
+                Hola <strong>{alreadyCheckedIn.student.name}</strong>, tu asistencia quedó confirmada a las <strong>{alreadyCheckedIn.time}</strong> en {currentLevel?.name}. ¡Que tengas una excelente clase!
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* Mensaje de error */}
-        {errorMessage && (
-          <div style={{
-            padding: '14px 18px',
-            borderRadius: 'var(--radius-md)',
-            marginBottom: '20px',
-            background: 'var(--danger-bg)',
-            border: '1.5px solid rgba(239, 68, 68, 0.3)',
-            color: 'var(--danger-text)',
-            fontSize: '0.9rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px'
-          }}>
-            <AlertTriangle size={20} />
-            <span>{errorMessage}</span>
-          </div>
-        )}
+        {/* Mensaje de error con sacudida elástica */}
+        <AnimatePresence>
+          {errorMessage && (
+            <motion.div
+              key="form-error"
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, x: -12 }}
+              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, x: [0, -8, 8, -6, 6, -3, 3, 0] }}
+              exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
+              transition={{ duration: 0.45 }}
+              style={{
+                padding: '14px 18px',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '20px',
+                background: 'var(--danger-bg)',
+                border: '1.5px solid rgba(239, 68, 68, 0.3)',
+                color: 'var(--danger-text)',
+                fontSize: '0.9rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px'
+              }}
+            >
+              <AlertTriangle size={20} />
+              <span>{errorMessage}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Formulario */}
         <form onSubmit={handleSubmit}>
@@ -407,77 +486,114 @@ export default function StudentCheckIn({ data }) {
           </div>
 
           <div style={{ textAlign: 'center', marginTop: '14px' }}>
-            <button
+            <motion.button
               type="submit"
               className="btn-pill-warm pulse-success"
+              whileHover={shouldReduceMotion ? {} : { scale: 1.025, boxShadow: "0 8px 25px rgba(246, 211, 169, 0.7)" }}
+              whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
               style={{ width: '100%', maxWidth: '380px', padding: '14px 28px', fontSize: '1.08rem' }}
             >
               <UserCheck size={22} /> Confirmar Mi Asistencia
-            </button>
+            </motion.button>
           </div>
         </form>
-      </section>
+      </motion.section>
 
       {/* Pantalla Modal / Overlay de Éxito al Fichar */}
-      {justCheckedIn && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ textAlign: 'center', padding: '36px 28px' }}>
-            <div style={{
-              width: '76px',
-              height: '76px',
-              borderRadius: '50%',
-              background: 'var(--success-bg)',
-              color: '#10B981',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 18px',
-              border: '2px solid rgba(16, 185, 129, 0.25)'
-            }}>
-              <CheckCircle2 size={46} />
-            </div>
-
-            <span className="badge badge-present" style={{ marginBottom: '12px', fontSize: '0.85rem' }}>
-              ✓ Asistencia Registrada con Éxito
-            </span>
-
-            <h3 style={{ fontSize: '1.6rem', color: 'var(--text-main)', marginBottom: '6px' }}>
-              ¡Hola, {justCheckedIn.student.name}!
-            </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginBottom: '22px' }}>
-              Tu presencia en <strong>{justCheckedIn.level.name}</strong> ha quedado registrada a las <strong>{justCheckedIn.time}</strong>.
-            </p>
-
-            {/* Versículo de bendición */}
-            <div style={{
-              background: 'var(--c-warm-cream)',
-              borderLeft: '4px solid var(--c-warm-peach)',
-              padding: '16px',
-              borderRadius: 'var(--radius-sm)',
-              textAlign: 'left',
-              marginBottom: '26px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#8F5826', fontSize: '0.78rem', fontWeight: '800', marginBottom: '6px' }}>
-                <Sparkles size={14} /> PALABRA DE HOY
-              </div>
-              <p style={{ fontSize: '0.92rem', fontStyle: 'italic', color: '#4A3525', marginBottom: '4px', lineHeight: '1.5' }}>
-                {justCheckedIn.verse.text}
-              </p>
-              <span style={{ fontSize: '0.8rem', color: '#8F5826', fontWeight: '700' }}>
-                — {justCheckedIn.verse.ref}
-              </span>
-            </div>
-
-            <button 
-              className="btn-pill-blue btn-lg" 
-              style={{ width: '100%' }}
-              onClick={handleResetForAnother}
+      <AnimatePresence>
+        {justCheckedIn && (
+          <motion.div
+            className="modal-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            onClick={handleResetForAnother}
+          >
+            <motion.div
+              className="modal-content"
+              style={{ textAlign: 'center', padding: '36px 28px' }}
+              initial={shouldReduceMotion ? { opacity: 0 } : { scale: 0.85, opacity: 0, y: 28 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { scale: 0.9, opacity: 0, y: 15 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 320 }}
+              onClick={(e) => e.stopPropagation()}
             >
-              <RotateCcw size={18} /> Entendido / Fichar a otro alumno
-            </button>
-          </div>
-        </div>
-      )}
+              <motion.div
+                initial={shouldReduceMotion ? {} : { scale: 0, rotate: -45 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: 'spring', damping: 14, stiffness: 220, delay: 0.12 }}
+                style={{
+                  width: '76px',
+                  height: '76px',
+                  borderRadius: '50%',
+                  background: 'var(--success-bg)',
+                  color: '#10B981',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 18px',
+                  border: '2px solid rgba(16, 185, 129, 0.25)'
+                }}
+              >
+                <CheckCircle2 size={46} />
+              </motion.div>
+
+              <motion.div
+                initial={shouldReduceMotion ? {} : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                <span className="badge badge-present" style={{ marginBottom: '12px', fontSize: '0.85rem' }}>
+                  ✓ Asistencia Registrada con Éxito
+                </span>
+
+                <h3 style={{ fontSize: '1.6rem', color: 'var(--text-main)', marginBottom: '6px' }}>
+                  ¡Hola, {justCheckedIn.student.name}!
+                </h3>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginBottom: '22px' }}>
+                  Tu presencia en <strong>{justCheckedIn.level.name}</strong> ha quedado registrada a las <strong>{justCheckedIn.time}</strong>.
+                </p>
+              </motion.div>
+
+              {/* Versículo de bendición */}
+              <motion.div
+                initial={shouldReduceMotion ? {} : { opacity: 0, y: 12, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ delay: 0.28, duration: 0.35 }}
+                style={{
+                  background: 'var(--c-warm-cream)',
+                  borderLeft: '4px solid var(--c-warm-peach)',
+                  padding: '16px',
+                  borderRadius: 'var(--radius-sm)',
+                  textAlign: 'left',
+                  marginBottom: '26px'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#8F5826', fontSize: '0.78rem', fontWeight: '800', marginBottom: '6px' }}>
+                  <Sparkles size={14} /> PALABRA DE HOY
+                </div>
+                <p style={{ fontSize: '0.92rem', fontStyle: 'italic', color: '#4A3525', marginBottom: '4px', lineHeight: '1.5' }}>
+                  {justCheckedIn.verse.text}
+                </p>
+                <span style={{ fontSize: '0.8rem', color: '#8F5826', fontWeight: '700' }}>
+                  — {justCheckedIn.verse.ref}
+                </span>
+              </motion.div>
+
+              <motion.button 
+                className="btn-pill-blue btn-lg" 
+                style={{ width: '100%' }}
+                onClick={handleResetForAnother}
+                whileHover={shouldReduceMotion ? {} : { scale: 1.02 }}
+                whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
+              >
+                <RotateCcw size={18} /> Entendido / Fichar a otro alumno
+              </motion.button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
