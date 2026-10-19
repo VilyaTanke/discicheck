@@ -289,8 +289,13 @@ export const storageService = {
       console.error('Error al guardar en localStorage:', e);
     }
 
-    // Sincronizar con Firebase Firestore en segundo plano si está disponible
     if (syncRemote) {
+      // 1. Sincronizar en SQLite Server
+      syncWithSqliteServer(data).catch(err => {
+        console.debug('Aviso: SQLite Server no disponible para sync:', err?.message);
+      });
+
+      // 2. Sincronizar con Firebase Firestore en segundo plano si está disponible
       const db = getDb();
       if (db && isFirebaseConfigured()) {
         try {
@@ -326,6 +331,7 @@ export const storageService = {
   // Reiniciar a valores iniciales de demostración
   resetData() {
     this.saveData(INITIAL_DATA);
+    fetch('/api/reset', { method: 'POST' }).catch(() => {});
     return INITIAL_DATA;
   },
 
@@ -342,6 +348,7 @@ export const storageService = {
       settings: currentData.settings || INITIAL_DATA.settings
     };
     this.saveData(emptyData);
+    fetch('/api/clear', { method: 'POST' }).catch(() => {});
     return emptyData;
   },
 
@@ -990,5 +997,95 @@ export async function deleteCredentialFromFirestore(type, identifier) {
     console.warn(`Aviso al eliminar credencial ${type} de Firebase:`, err);
   }
 }
+
+// ═══ Sincronización en Tiempo Real con Servidor SQLite ═══
+
+let isSyncingSqlite = false;
+
+/**
+ * Envia el estado actual hacia el servidor SQLite
+ */
+export async function syncWithSqliteServer(data) {
+  if (!data || isSyncingSqlite) return null;
+  try {
+    isSyncingSqlite = true;
+    const res = await fetch('/api/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    return json;
+  } catch (err) {
+    // Si no está corriendo el servidor (ej: modo desarrollo sin backend o desconectado)
+    console.debug('Aviso: Servidor SQLite API no respondió en /api/sync:', err.message);
+    return null;
+  } finally {
+    isSyncingSqlite = false;
+  }
+}
+
+/**
+ * Descarga el estado más reciente desde el servidor SQLite
+ */
+export async function fetchFromSqliteServer() {
+  try {
+    const res = await fetch('/api/data');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const serverData = await res.json();
+    if (serverData && serverData.levels && serverData.students) {
+      const currentLocal = localStorage.getItem(STORAGE_KEY);
+      const serverString = JSON.stringify(serverData);
+      if (currentLocal !== serverString) {
+        localStorage.setItem(STORAGE_KEY, serverString);
+        storageService.notifyListeners(serverData);
+      }
+      return { success: true, data: serverData };
+    }
+  } catch (err) {
+    console.debug('Aviso: Servidor SQLite API no disponible al consultar /api/data:', err.message);
+  }
+  return { success: false };
+}
+
+/**
+ * Comprueba el estado de salud del servidor SQLite
+ */
+export async function checkSqliteStatus() {
+  try {
+    const res = await fetch('/api/health');
+    if (!res.ok) return { online: false };
+    const json = await res.json();
+    return { online: true, ...json };
+  } catch (err) {
+    return { online: false, error: err.message };
+  }
+}
+
+/**
+ * Configurar escucha y sincronización periódica con el backend SQLite
+ */
+export function setupSqliteSync() {
+  if (typeof window === 'undefined') return;
+
+  // Consulta inicial rápida
+  setTimeout(() => {
+    fetchFromSqliteServer();
+  }, 100);
+
+  // Consulta periódica cada 20 segundos para sincronizar múltiples dispositivos
+  setInterval(() => {
+    fetchFromSqliteServer();
+  }, 20000);
+
+  // Consulta al volver a la pestaña
+  window.addEventListener('focus', () => {
+    fetchFromSqliteServer();
+  });
+}
+
+// Inicializar sincronización automática con SQLite
+setupSqliteSync();
 
 

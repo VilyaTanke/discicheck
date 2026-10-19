@@ -1,7 +1,7 @@
 // src/components/admin/BackupSettings.jsx
 // Respaldos, Exportación a Excel/JSON, Datos de la Iglesia y Configuración
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Download, 
   Upload, 
@@ -23,9 +23,16 @@ import {
   Flame,
   Zap,
   CheckCircle2,
-  Edit
+  Edit,
+  Server,
+  Globe
 } from 'lucide-react';
-import { storageService } from '../../services/storageService';
+import { 
+  storageService, 
+  checkSqliteStatus, 
+  fetchFromSqliteServer, 
+  syncWithSqliteServer 
+} from '../../services/storageService';
 import { exportExcelReport } from '../../services/excelExportService';
 import { isFirebaseConfigured, getFirebaseConfig, saveFirebaseConfig } from '../../services/firebase';
 
@@ -34,6 +41,34 @@ export default function BackupSettings({ data }) {
   const [newAdminUser, setNewAdminUser] = useState(data.settings?.adminUser || 'admin');
   const [newAdminPass, setNewAdminPass] = useState('');
   const [credStatus, setCredStatus] = useState(null);
+
+  // ═══ Estado SQLite Server ═══
+  const [sqliteStatus, setSqliteStatus] = useState(null);
+  const [isCheckingSqlite, setIsCheckingSqlite] = useState(false);
+
+  useEffect(() => {
+    handleCheckSqlite();
+  }, []);
+
+  const handleCheckSqlite = async () => {
+    setIsCheckingSqlite(true);
+    const status = await checkSqliteStatus();
+    setSqliteStatus(status);
+    setIsCheckingSqlite(false);
+  };
+
+  const handleManualSqliteSync = async () => {
+    setIsCheckingSqlite(true);
+    await syncWithSqliteServer(storageService.getData());
+    const res = await fetchFromSqliteServer();
+    if (res?.success) {
+      setImportStatus({ type: 'success', text: '¡Sincronización con la base de datos SQLite completada con éxito!' });
+    } else {
+      setImportStatus({ type: 'info', text: 'Datos locales listos. El servidor SQLite responderá cuando esté activo.' });
+    }
+    await handleCheckSqlite();
+    setIsCheckingSqlite(false);
+  };
 
   // Datos de la iglesia
   const [churchName, setChurchName] = useState(data.settings?.churchName || '');
@@ -241,13 +276,97 @@ export default function BackupSettings({ data }) {
   return (
     <div style={{ maxWidth: '800px', margin: '0 auto' }}>
       <div style={{ marginBottom: '20px' }}>
-        <h3 style={{ fontSize: '1.3rem' }}>Copias de Seguridad y Datos (GitHub Pages)</h3>
+        <h3 style={{ fontSize: '1.3rem' }}>Servidor, Base de Datos y Copias de Seguridad</h3>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          Gestiona las copias de seguridad de estudiantes y asistencias, exporta a Excel y conoce las opciones de sincronización.
+          Gestión de la base de datos SQLite en tu servidor IONOS (discicheck.lab-amprojs.es), exportación a Excel y respaldos.
         </p>
       </div>
 
       <StatusBanner status={importStatus} />
+
+      {/* ═══ Servidor y Base de Datos SQLite (IONOS VPS) ═══ */}
+      <div className="glass-panel" style={{
+        padding: '22px',
+        marginBottom: '20px',
+        border: sqliteStatus?.online ? '1.5px solid rgba(59, 130, 246, 0.45)' : '1.5px solid rgba(148, 163, 184, 0.4)',
+        background: sqliteStatus?.online ? 'linear-gradient(135deg, rgba(59, 130, 246, 0.06), rgba(255, 255, 255, 0.95))' : 'linear-gradient(135deg, rgba(241, 245, 249, 0.5), rgba(255, 255, 255, 0.95))'
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Server size={22} color={sqliteStatus?.online ? '#2563EB' : '#64748B'} />
+              <h4 style={{ fontSize: '1.15rem', margin: 0, color: 'var(--text-main)' }}>
+                Base de Datos SQLite (Servidor IONOS)
+              </h4>
+            </div>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '4px' }}>
+              Los datos se guardan y persisten de forma ultrarrápida en el archivo <code style={{ color: '#1D4ED8' }}>discicheck.sqlite</code> en el servidor VPS.
+            </p>
+          </div>
+
+          <span style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '5px 12px',
+            borderRadius: 'var(--radius-pill)',
+            fontSize: '0.8rem',
+            fontWeight: '600',
+            background: sqliteStatus?.online ? '#DBEAFE' : '#F1F5F9',
+            color: sqliteStatus?.online ? '#1E40AF' : '#475569',
+            border: sqliteStatus?.online ? '1px solid #BFDBFE' : '1px solid #CBD5E1'
+          }}>
+            {sqliteStatus?.online ? <CheckCircle2 size={14} color="#2563EB" /> : <Database size={14} />}
+            {sqliteStatus?.online ? 'SQLite Conectado y Activo' : 'Esperando Servidor SQLite'}
+          </span>
+        </div>
+
+        <div style={{
+          background: 'rgba(255, 255, 255, 0.85)',
+          padding: '12px 16px',
+          borderRadius: 'var(--radius-sm)',
+          border: '1px solid var(--border-card)',
+          marginBottom: '16px',
+          fontSize: '0.85rem',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gap: '10px'
+        }}>
+          <div>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem', display: 'block' }}>Subdominio Oficial:</span>
+            <strong style={{ color: '#1E3A8A' }}>discicheck.lab-amprojs.es</strong>
+          </div>
+          <div>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem', display: 'block' }}>Motor de Base de Datos:</span>
+            <strong>SQLite 3 (Modo WAL)</strong>
+          </div>
+          <div>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem', display: 'block' }}>Sincronización:</span>
+            <strong style={{ color: '#059669' }}>En tiempo real / Automática</strong>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={handleManualSqliteSync}
+            disabled={isCheckingSqlite}
+            style={{ background: '#2563EB', borderColor: '#1D4ED8' }}
+          >
+            <RefreshCw size={14} className={isCheckingSqlite ? 'animate-spin' : ''} />
+            {isCheckingSqlite ? 'Sincronizando...' : 'Sincronizar ahora con SQLite'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={handleCheckSqlite}
+            disabled={isCheckingSqlite}
+          >
+            <Server size={14} /> Comprobar Conexión
+          </button>
+        </div>
+      </div>
 
       {/* ═══ Datos de la Iglesia ═══ */}
       <div className="glass-panel" style={{ padding: '20px', marginBottom: '20px', border: '1.5px solid var(--c-sky-soft)' }}>

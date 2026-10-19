@@ -1,52 +1,64 @@
-# .github/workflows/deploy.yml
-# Despliegue automático a GitHub Pages al hacer push a la rama main
-
-name: Desplegar en GitHub Pages
+name: Deploy to IONOS VPS (discicheck)
 
 on:
   push:
-    branches: ['main', 'master']
+    branches:
+      - main
+      - master
   workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: 'pages'
-  cancel-in-progress: true
 
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout del repositorio
-        uses: actions/checkout@v4
-
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
+      - name: Deploy to VPS via SSH
+        uses: appleboy/ssh-action@v1.0.3
         with:
-          node-version: 20
-          cache: 'npm'
+          host: ${{ secrets.IONOS_HOST }}
+          username: ${{ secrets.IONOS_USER }}
+          key: ${{ secrets.IONOS_SSH_KEY }}
+          port: ${{ secrets.IONOS_PORT || 22 }}
+          script: |
+            set -e
+            echo "🚀 Iniciando despliegue de DiscipCheck en IONOS VPS..."
 
-      - name: Instalar dependencias
-        run: npm ci
+            # Directorio de la app en el servidor
+            APP_DIR="/var/www/discicheck"
 
-      - name: Construir proyecto
-        run: npm run build
+            # Si el directorio no existe, clonar el repositorio
+            if [ ! -d "$APP_DIR" ]; then
+              echo "Clonando repositorio por primera vez..."
+              sudo mkdir -p /var/www
+              sudo chown -R $USER:$USER /var/www
+              git clone https://github.com/VilyaTanke/discicheck.git $APP_DIR
+              cd $APP_DIR
+            else
+              cd $APP_DIR
+              echo "Descargando últimos cambios de main..."
+              git fetch origin main || git fetch origin master
+              git reset --hard origin/main || git reset --hard origin/master
+            fi
 
-      - name: Configurar GitHub Pages
-        uses: actions/configure-pages@v4
+            # Asegurar persistencia de la base de datos SQLite en data/
+            mkdir -p data
 
-      - name: Subir artefacto de compilación
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: './dist'
+            # Cargar entorno de Node.js (soporte para nvm y paths estándar)
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
-      - name: Desplegar en GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+            echo "Instalando dependencias..."
+            npm ci
+
+            echo "Compilando cliente web Vite..."
+            npm run build
+
+            echo "Iniciando / recargando proceso con PM2 en puerto 3001..."
+            if pm2 describe discicheck > /dev/null 2>&1; then
+              pm2 reload ecosystem.config.cjs --update-env
+            else
+              pm2 start ecosystem.config.cjs
+            fi
+
+            pm2 save
+            echo "✅ Despliegue de DiscipCheck completado con éxito."
