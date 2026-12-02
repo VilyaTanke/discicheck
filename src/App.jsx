@@ -90,6 +90,7 @@ export default function App() {
     const isValid = storageService.validateAdmin(usernameInput, passwordInput);
     if (isValid) {
       sessionStorage.setItem('discipulado_admin_auth', 'true');
+      sessionStorage.setItem('discipulado_admin_user', usernameInput.trim());
       setIsAdminUnlocked(true);
       setShowLoginModal(false);
       setViewMode('admin');
@@ -101,6 +102,7 @@ export default function App() {
 
   const handleLogout = () => {
     sessionStorage.removeItem('discipulado_admin_auth');
+    sessionStorage.removeItem('discipulado_admin_user');
     setIsAdminUnlocked(false);
     setViewMode('checkin');
   };

@@ -9,13 +9,15 @@ import {
   GraduationCap, 
   Settings, 
   ClipboardList, 
-  CalendarCheck
+  CalendarCheck,
+  ShieldCheck
 } from 'lucide-react';
 import LevelsManager from './LevelsManager';
 import TeachersManager from './TeachersManager';
 import StudentsManager from './StudentsManager';
 import AbsenceTracker from './AbsenceTracker';
 import BackupSettings from './BackupSettings';
+import AdminsManager from './AdminsManager';
 
 export default function AdminPanel({ data }) {
   const [activeTab, setActiveTab] = useState('attendance');
@@ -25,6 +27,7 @@ export default function AdminPanel({ data }) {
     { id: 'students', label: 'Estudiantes', icon: Users },
     { id: 'levels', label: 'Niveles', icon: Layers },
     { id: 'teachers', label: 'Profesores', icon: GraduationCap },
+    { id: 'admins', label: 'Administradores', icon: ShieldCheck },
     { id: 'backup', label: 'Datos y Respaldo', icon: Settings },
   ];
 
@@ -70,7 +73,8 @@ export default function AdminPanel({ data }) {
       {activeTab === 'students' && <StudentsManager data={data} />}
       {activeTab === 'levels' && <LevelsManager data={data} />}
       {activeTab === 'teachers' && <TeachersManager data={data} />}
-      {activeTab === 'backup' && <BackupSettings data={data} />}
+      {activeTab === 'admins' && <AdminsManager data={data} />}
+      {activeTab === 'backup' && <BackupSettings data={data} onNavigateTab={setActiveTab} />}
     </div>
   );
 }

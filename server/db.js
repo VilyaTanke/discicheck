@@ -244,6 +244,16 @@ const INITIAL_SETTINGS = {
   requireVerification: false,
   adminUser: 'admin',
   adminPassword: 'password123',
+  adminUsers: [
+    {
+      id: 'adm-main',
+      username: 'admin',
+      name: 'Administrador Principal',
+      password: 'password123',
+      role: 'Administrador Principal',
+      createdAt: '2026-09-01T00:00:00.000Z',
+    },
+  ],
   churchName: '',
   churchAddress: '',
   churchPhone: '',

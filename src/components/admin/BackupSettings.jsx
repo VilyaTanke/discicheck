@@ -36,11 +36,8 @@ import {
 import { exportExcelReport } from '../../services/excelExportService';
 import { isFirebaseConfigured, getFirebaseConfig, saveFirebaseConfig } from '../../services/firebase';
 
-export default function BackupSettings({ data }) {
+export default function BackupSettings({ data, onNavigateTab }) {
   const [importStatus, setImportStatus] = useState(null);
-  const [newAdminUser, setNewAdminUser] = useState(data.settings?.adminUser || 'admin');
-  const [newAdminPass, setNewAdminPass] = useState('');
-  const [credStatus, setCredStatus] = useState(null);
 
   // ═══ Estado SQLite Server ═══
   const [sqliteStatus, setSqliteStatus] = useState(null);
@@ -98,17 +95,6 @@ export default function BackupSettings({ data }) {
     storageService.updateChurchInfo({ churchName, churchAddress, churchPhone, churchPastor });
     setChurchStatus({ type: 'success', text: '¡Datos de la iglesia guardados correctamente!' });
     setTimeout(() => setChurchStatus(null), 4000);
-  };
-
-  const handleUpdateCreds = (e) => {
-    e.preventDefault();
-    if (!newAdminUser.trim() || !newAdminPass.trim()) {
-      setCredStatus({ type: 'error', text: 'Por favor introduce un usuario y una nueva contraseña válidos.' });
-      return;
-    }
-    storageService.updateAdminCredentials(newAdminUser, newAdminPass);
-    setCredStatus({ type: 'success', text: '¡Credenciales de administrador actualizadas correctamente!' });
-    setNewAdminPass('');
   };
 
   const handleExportJSON = () => {
@@ -684,46 +670,21 @@ export default function BackupSettings({ data }) {
 
       {/* ═══ Seguridad Admin ═══ */}
       <div className="glass-panel" style={{ padding: '20px', marginBottom: '20px', border: '1px solid rgba(99, 102, 241, 0.25)' }}>
-        <h4 style={{ fontSize: '1.1rem', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px', color: '#a5b4fc' }}>
-          <Key size={18} /> Seguridad: Usuario y Contraseña de Administrador
-        </h4>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '16px' }}>
-          Cambia el usuario o la contraseña para restringir el acceso a este panel solo a la persona autorizada.
-        </p>
-
-        <StatusBanner status={credStatus} />
-
-        <form onSubmit={handleUpdateCreds} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', alignItems: 'flex-end' }}>
-          <div className="form-group" style={{ margin: 0 }}>
-            <label className="form-label">Nombre de Usuario Admin</label>
-            <input
-              type="text"
-              className="form-input"
-              required
-              value={newAdminUser}
-              onChange={(e) => setNewAdminUser(e.target.value)}
-              placeholder="admin"
-            />
-          </div>
-
-          <div className="form-group" style={{ margin: 0 }}>
-            <label className="form-label">Nueva Contraseña</label>
-            <input
-              type="password"
-              className="form-input"
-              required
-              value={newAdminPass}
-              onChange={(e) => setNewAdminPass(e.target.value)}
-              placeholder="Nueva contraseña secreta"
-            />
-          </div>
-
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-              <Check size={16} /> Guardar Credenciales
-            </button>
+            <h4 style={{ fontSize: '1.1rem', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px', color: '#a5b4fc' }}>
+              <ShieldCheck size={18} /> Seguridad: Usuarios Administradores
+            </h4>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
+              Actualmente hay <strong>{storageService.getAdminUsers(data).length}</strong> usuario(s) administrador(es) configurado(s). Puedes agregar, editar o eliminar administradores desde la pestaña dedicada.
+            </p>
           </div>
-        </form>
+          {onNavigateTab && (
+            <button type="button" className="btn btn-primary" onClick={() => onNavigateTab('admins')}>
+              <ShieldCheck size={16} /> Gestionar Administradores
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ═══ Zona de Mantenimiento ═══ */}

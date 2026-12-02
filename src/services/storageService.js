@@ -233,6 +233,16 @@ export const INITIAL_DATA = {
     requireVerification: false,
     adminUser: 'admin',
     adminPassword: 'password123',
+    adminUsers: [
+      {
+        id: 'adm-main',
+        username: 'admin',
+        name: 'Administrador Principal',
+        password: 'password123',
+        role: 'Administrador Principal',
+        createdAt: '2026-09-01T00:00:00.000Z',
+      },
+    ],
   }
 };
 
@@ -269,6 +279,21 @@ export const storageService = {
         }
         if (!parsed.homeworkSubmissions) {
           parsed.homeworkSubmissions = INITIAL_DATA.homeworkSubmissions;
+        }
+        if (!parsed.settings) {
+          parsed.settings = { ...INITIAL_DATA.settings };
+        }
+        if (!Array.isArray(parsed.settings.adminUsers) || parsed.settings.adminUsers.length === 0) {
+          parsed.settings.adminUsers = [
+            {
+              id: 'adm-main',
+              username: parsed.settings.adminUser || 'admin',
+              name: 'Administrador Principal',
+              password: parsed.settings.adminPassword || 'password123',
+              role: 'Administrador Principal',
+              createdAt: '2026-09-01T00:00:00.000Z',
+            },
+          ];
         }
         return parsed;
       }
@@ -773,31 +798,164 @@ export const storageService = {
     link.remove();
   },
 
+  // Obtener lista normalizada de usuarios administradores
+  getAdminUsers(dataOverride = null) {
+    const data = dataOverride || this.getData();
+    const settings = data.settings || {};
+    if (Array.isArray(settings.adminUsers) && settings.adminUsers.length > 0) {
+      return settings.adminUsers;
+    }
+    return [
+      {
+        id: 'adm-main',
+        username: settings.adminUser || 'admin',
+        name: 'Administrador Principal',
+        password: settings.adminPassword || 'password123',
+        role: 'Administrador Principal',
+        createdAt: '2026-09-01T00:00:00.000Z',
+      },
+    ];
+  },
+
   // Validar credenciales de administrador
   validateAdmin(username, password) {
     const data = this.getData();
+    const adminUsers = this.getAdminUsers(data);
+    const trimmedUser = (username || '').trim();
+    if (!trimmedUser || !password) return false;
+
+    const matchesList = adminUsers.some(
+      (u) => (u.username || '').trim().toLowerCase() === trimmedUser.toLowerCase() && u.password === password
+    );
+    if (matchesList) return true;
+
     const expectedUser = data.settings?.adminUser || 'admin';
     const expectedPass = data.settings?.adminPassword || 'password123';
-    const trimmedUser = (username || '').trim();
-    return (trimmedUser === expectedUser && password === expectedPass) ||
-           (trimmedUser === 'admin' && (password === 'password123' || password === 'admin' || password === '0000'));
+    return (
+      (trimmedUser === expectedUser && password === expectedPass) ||
+      (trimmedUser === 'admin' && (password === 'password123' || password === 'admin' || password === '0000'))
+    );
   },
 
-  // Actualizar credenciales de administrador
-  updateAdminCredentials(newUsername, newPassword) {
+  // Crear o actualizar un usuario administrador
+  saveAdminUser({ id, username, name, password, role }) {
     const data = this.getData();
     if (!data.settings) data.settings = {};
-    if (newUsername) data.settings.adminUser = newUsername.trim();
-    if (newPassword) data.settings.adminPassword = newPassword;
+    const adminUsers = [...this.getAdminUsers(data)];
+
+    const trimmedUser = (username || '').trim();
+    const trimmedName = (name || '').trim() || trimmedUser;
+    const trimmedRole = (role || '').trim() || 'Administrador';
+
+    if (!trimmedUser) {
+      return { success: false, error: 'El nombre de usuario es obligatorio.' };
+    }
+
+    const duplicate = adminUsers.find(
+      (u) => u.id !== id && (u.username || '').trim().toLowerCase() === trimmedUser.toLowerCase()
+    );
+    if (duplicate) {
+      return { success: false, error: `Ya existe un administrador con el usuario "${trimmedUser}".` };
+    }
+
+    let savedAdmin;
+    if (id) {
+      const idx = adminUsers.findIndex((u) => u.id === id);
+      if (idx === -1) {
+        return { success: false, error: 'Administrador no encontrado.' };
+      }
+      const existing = adminUsers[idx];
+      savedAdmin = {
+        ...existing,
+        username: trimmedUser,
+        name: trimmedName,
+        role: trimmedRole,
+        password: password ? password : existing.password,
+        updatedAt: new Date().toISOString(),
+      };
+      adminUsers[idx] = savedAdmin;
+    } else {
+      if (!password) {
+        return { success: false, error: 'La contraseña es obligatoria para crear un nuevo administrador.' };
+      }
+      savedAdmin = {
+        id: `adm-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        username: trimmedUser,
+        name: trimmedName,
+        role: trimmedRole,
+        password,
+        createdAt: new Date().toISOString(),
+      };
+      adminUsers.push(savedAdmin);
+    }
+
+    data.settings.adminUsers = adminUsers;
+    // Mantener compatibilidad con adminUser/adminPassword del administrador principal
+    const primaryAdmin = adminUsers[0];
+    if (primaryAdmin) {
+      data.settings.adminUser = primaryAdmin.username;
+      data.settings.adminPassword = primaryAdmin.password;
+    }
+
     this.saveData(data);
 
-    // Sincronizar credencial de administrador en Firebase
     syncCredentialToFirestore('admin', {
-      username: data.settings.adminUser,
-      password: data.settings.adminPassword,
+      username: savedAdmin.username,
+      password: savedAdmin.password,
+      name: savedAdmin.name,
     });
 
+    return { success: true, admin: savedAdmin };
+  },
+
+  // Eliminar un usuario administrador
+  deleteAdminUser(id) {
+    const data = this.getData();
+    if (!data.settings) data.settings = {};
+    const adminUsers = [...this.getAdminUsers(data)];
+
+    if (adminUsers.length <= 1) {
+      return { success: false, error: 'Debe existir al menos un usuario administrador.' };
+    }
+
+    const target = adminUsers.find((u) => u.id === id);
+    if (!target) {
+      return { success: false, error: 'Administrador no encontrado.' };
+    }
+
+    const filtered = adminUsers.filter((u) => u.id !== id);
+    data.settings.adminUsers = filtered;
+
+    const primaryAdmin = filtered[0];
+    if (primaryAdmin) {
+      data.settings.adminUser = primaryAdmin.username;
+      data.settings.adminPassword = primaryAdmin.password;
+    }
+
+    this.saveData(data);
+
+    // Eliminar credencial de Firestore si está configurado
+    const db = getDb();
+    if (db && isFirebaseConfigured() && target.username) {
+      deleteDoc(doc(db, FIRESTORE_CREDENTIALS_COLLECTION, `admin_${target.username.trim()}`)).catch((err) => {
+        console.warn('Aviso al eliminar credencial admin en Firestore:', err);
+      });
+    }
+
     return { success: true };
+  },
+
+  // Actualizar credenciales de administrador (compatibilidad)
+  updateAdminCredentials(newUsername, newPassword) {
+    const adminUsers = this.getAdminUsers();
+    const firstId = adminUsers[0]?.id || 'adm-main';
+    return this.saveAdminUser({
+      id: firstId,
+      username: newUsername,
+      name: adminUsers[0]?.name || 'Administrador Principal',
+      role: adminUsers[0]?.role || 'Administrador Principal',
+      password: newPassword,
+    });
   },
 
   // Actualizar datos de la iglesia
@@ -826,11 +984,15 @@ export const storageService = {
 
     // Subir todas las credenciales a la colección 'credentials' en Firebase
     try {
-      // 1. Admin
-      await syncCredentialToFirestore('admin', {
-        username: localData.settings?.adminUser || 'admin',
-        password: localData.settings?.adminPassword || 'password123'
-      });
+      // 1. Admins
+      const adminList = this.getAdminUsers(localData);
+      for (const admin of adminList) {
+        await syncCredentialToFirestore('admin', {
+          username: admin.username,
+          password: admin.password,
+          name: admin.name,
+        });
+      }
 
       // 2. Profesores (usuario = teléfono, contraseña = password || '0000')
       for (const teacher of (localData.teachers || [])) {
