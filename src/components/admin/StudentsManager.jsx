@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Search, Phone, BookOpen, User, Check, X, Filter, MessageCircle, Key, CheckCircle2, AlertTriangle, GraduationCap, IdCard, ClipboardList } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Phone, BookOpen, User, Check, X, Filter, MessageCircle, Key, CheckCircle2, AlertTriangle, GraduationCap, IdCard, ClipboardList, ArrowUpRight, RotateCcw, Award } from 'lucide-react';
 import { storageService } from '../../services/storageService';
 import StudentControlSheet from './StudentControlSheet';
 
@@ -120,6 +120,20 @@ export default function StudentsManager({ data, currentTeacher = null }) {
     if (window.confirm(`¿Estás seguro de eliminar a "${studentName}" y su historial de asistencia?`)) {
       storageService.deleteStudent(studentId);
     }
+  };
+
+  const handleEvaluate = (student, action) => {
+    const nextLevel = storageService.getNextLevel(student.levelId, data);
+    let msg = '';
+    if (action === 'promote' && nextLevel) {
+      msg = `¿Promover a "${student.name}" al siguiente nivel (${nextLevel.name})?`;
+    } else if (action === 'graduate' || (action === 'promote' && !nextLevel)) {
+      msg = `¿Dar por culminada toda la capacitación del discipulado para "${student.name}" (Graduado)?`;
+    } else if (action === 'repeat') {
+      msg = `¿Marcar a "${student.name}" como reprobado para volver a cursar este nivel en el siguiente periodo?`;
+    }
+    if (!window.confirm(msg)) return;
+    storageService.evaluateStudent({ studentId: student.id, action });
   };
 
   // Calcular cantidad de asistencias
@@ -373,6 +387,40 @@ export default function StudentsManager({ data, currentTeacher = null }) {
                         >
                           <ClipboardList size={13} /> Ficha
                         </button>
+                        {isAdmin && student.status === 'active' && (() => {
+                          const nextLevel = storageService.getNextLevel(student.levelId, data);
+                          return (
+                            <>
+                              {nextLevel ? (
+                                <button
+                                  className="btn btn-outline btn-sm"
+                                  onClick={() => handleEvaluate(student, 'promote')}
+                                  title={`Promover a ${nextLevel.name}`}
+                                  style={{ color: '#059669', borderColor: 'rgba(16, 185, 129, 0.4)' }}
+                                >
+                                  <ArrowUpRight size={13} />
+                                </button>
+                              ) : (
+                                <button
+                                  className="btn btn-outline btn-sm"
+                                  onClick={() => handleEvaluate(student, 'graduate')}
+                                  title="Culminar capacitación (Graduar)"
+                                  style={{ color: '#7c3aed', borderColor: 'rgba(124, 58, 237, 0.4)' }}
+                                >
+                                  <Award size={13} />
+                                </button>
+                              )}
+                              <button
+                                className="btn btn-outline btn-sm"
+                                onClick={() => handleEvaluate(student, 'repeat')}
+                                title="Reprobar (repetir nivel en el siguiente periodo)"
+                                style={{ color: '#d97706', borderColor: 'rgba(217, 119, 6, 0.4)' }}
+                              >
+                                <RotateCcw size={13} />
+                              </button>
+                            </>
+                          );
+                        })()}
                         <button 
                           className="btn btn-outline btn-sm" 
                           onClick={() => openEditModal(student)}

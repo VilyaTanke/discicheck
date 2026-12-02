@@ -16,6 +16,9 @@ import {
   CheckCircle2,
   Clock,
   Search,
+  ArrowUpRight,
+  RotateCcw,
+  Award,
 } from 'lucide-react';
 import { storageService } from '../../services/storageService';
 
@@ -28,6 +31,7 @@ export default function PeriodsManager({ data }) {
   const [editingPeriod, setEditingPeriod] = useState(null);
   const [studentSearch, setStudentSearch] = useState('');
   const [formError, setFormError] = useState('');
+  const [evalBanner, setEvalBanner] = useState(null);
 
   const [formData, setFormData] = useState({
     levelId: levels[0]?.id || '',
@@ -168,8 +172,10 @@ export default function PeriodsManager({ data }) {
     if (!selectedPeriodForReport) return null;
     const period = periods.find((p) => p.id === selectedPeriodForReport.id) || selectedPeriodForReport;
     const level = levels.find((l) => l.id === period.levelId);
+    const nextLevel = storageService.getNextLevel(period.levelId, data);
     const periodAttendance = storageService.getPeriodAttendance(period, attendance);
     const heldDates = [...new Set(periodAttendance.map((a) => a.date))];
+    const evaluations = period.evaluations && typeof period.evaluations === 'object' ? period.evaluations : {};
 
     // Reunir estudiantes inscritos en el periodo + estudiantes con asistencias en el periodo
     const enrolledIds = new Set(Array.isArray(period.studentIds) ? period.studentIds : []);
@@ -190,6 +196,8 @@ export default function PeriodsManager({ data }) {
           studentName: student?.name || `Estudiante (${studentId})`,
           documentId: student?.documentId || '',
           phone: student?.phone || '',
+          studentStatus: student?.status || 'active',
+          evaluation: evaluations[studentId] || null,
           presentCount,
           absentCount,
           justifiedCount,
@@ -203,10 +211,46 @@ export default function PeriodsManager({ data }) {
     return {
       period,
       level,
+      nextLevel,
       classesHeld: heldDates.length,
       rows,
     };
-  }, [selectedPeriodForReport, periods, levels, attendance, students]);
+  }, [selectedPeriodForReport, periods, levels, attendance, students, data]);
+
+  const handleEvaluateStudent = (studentId, studentName, action) => {
+    if (!reportData) return;
+    let confirmMsg = '';
+    if (action === 'promote' && reportData.nextLevel) {
+      confirmMsg = `¿Promover a "${studentName}" al siguiente nivel (${reportData.nextLevel.name})?`;
+    } else if (action === 'graduate' || (action === 'promote' && !reportData.nextLevel)) {
+      confirmMsg = `¿Dar por culminada toda la capacitación del discipulado para "${studentName}" (Graduado)?`;
+    } else if (action === 'repeat') {
+      confirmMsg = `¿Marcar a "${studentName}" como reprobado para que vuelva a cursar "${reportData.level?.name}" en el siguiente periodo?`;
+    }
+
+    if (!window.confirm(confirmMsg)) return;
+
+    const res = storageService.evaluateStudent({
+      studentId,
+      periodId: reportData.period.id,
+      action,
+    });
+
+    if (res.success) {
+      let text = '';
+      if (res.outcome === 'promoted') {
+        text = `${studentName} fue promovido(a) a ${res.nextLevel?.name || 'el siguiente nivel'}.`;
+      } else if (res.outcome === 'graduated') {
+        text = `${studentName} culminó toda la capacitación del discipulado (Graduado).`;
+      } else {
+        text = `${studentName} quedó marcado(a) para repetir el nivel en el siguiente periodo.`;
+      }
+      setEvalBanner({ type: 'success', text });
+      setTimeout(() => setEvalBanner(null), 5000);
+    } else {
+      setEvalBanner({ type: 'error', text: res.error || 'No se pudo procesar la evaluación.' });
+    }
+  };
 
   return (
     <div>
@@ -412,6 +456,21 @@ export default function PeriodsManager({ data }) {
             </button>
           </div>
 
+          {evalBanner && (
+            <div style={{
+              padding: '10px 14px',
+              marginBottom: '14px',
+              borderRadius: '8px',
+              background: evalBanner.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
+              border: `1px solid ${evalBanner.type === 'error' ? 'rgba(239, 68, 68, 0.35)' : 'rgba(16, 185, 129, 0.35)'}`,
+              color: evalBanner.type === 'error' ? '#ef4444' : '#059669',
+              fontSize: '0.85rem',
+              fontWeight: '600',
+            }}>
+              {evalBanner.text}
+            </div>
+          )}
+
           {reportData.rows.length === 0 ? (
             <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
               Aún no hay estudiantes asignados o asistencias registradas en este periodo.
@@ -426,46 +485,98 @@ export default function PeriodsManager({ data }) {
                     <th style={{ padding: '10px 8px', textAlign: 'center' }}>Faltas</th>
                     <th style={{ padding: '10px 8px', textAlign: 'center' }}>Justificadas</th>
                     <th style={{ padding: '10px 8px', minWidth: '150px' }}>Progreso del Periodo</th>
+                    <th style={{ padding: '10px 8px', textAlign: 'right' }}>Promoción / Resultado</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {reportData.rows.map((row) => (
-                    <tr key={row.studentId} style={{ borderBottom: '1px solid var(--border-card)' }}>
-                      <td style={{ padding: '10px 8px' }}>
-                        <div style={{ fontWeight: '600', color: 'var(--text-main)' }}>{row.studentName}</div>
-                        {(row.documentId || row.phone) && (
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            {[row.documentId && `Doc: ${row.documentId}`, row.phone].filter(Boolean).join(' • ')}
+                  {reportData.rows.map((row) => {
+                    const outcome = row.evaluation?.outcome;
+                    const isLastLevel = !reportData.nextLevel;
+                    return (
+                      <tr key={row.studentId} style={{ borderBottom: '1px solid var(--border-card)' }}>
+                        <td style={{ padding: '10px 8px' }}>
+                          <div style={{ fontWeight: '600', color: 'var(--text-main)' }}>{row.studentName}</div>
+                          {(row.documentId || row.phone) && (
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              {[row.documentId && `Doc: ${row.documentId}`, row.phone].filter(Boolean).join(' • ')}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ padding: '10px 8px', textAlign: 'center', fontWeight: '700', color: '#059669' }}>
+                          {row.presentCount}
+                        </td>
+                        <td style={{ padding: '10px 8px', textAlign: 'center', fontWeight: '700', color: row.absentCount > 0 ? '#dc2626' : 'var(--text-muted)' }}>
+                          {row.absentCount}
+                        </td>
+                        <td style={{ padding: '10px 8px', textAlign: 'center', fontWeight: '600', color: '#d97706' }}>
+                          {row.justifiedCount}
+                        </td>
+                        <td style={{ padding: '10px 8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', marginBottom: '4px' }}>
+                            <span>{row.presentCount} / {row.totalClasses} clases</span>
+                            <strong>{row.percent}%</strong>
                           </div>
-                        )}
-                      </td>
-                      <td style={{ padding: '10px 8px', textAlign: 'center', fontWeight: '700', color: '#059669' }}>
-                        {row.presentCount}
-                      </td>
-                      <td style={{ padding: '10px 8px', textAlign: 'center', fontWeight: '700', color: row.absentCount > 0 ? '#dc2626' : 'var(--text-muted)' }}>
-                        {row.absentCount}
-                      </td>
-                      <td style={{ padding: '10px 8px', textAlign: 'center', fontWeight: '600', color: '#d97706' }}>
-                        {row.justifiedCount}
-                      </td>
-                      <td style={{ padding: '10px 8px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', marginBottom: '4px' }}>
-                          <span>{row.presentCount} / {row.totalClasses} clases</span>
-                          <strong>{row.percent}%</strong>
-                        </div>
-                        <div style={{ height: '6px', background: 'rgba(203, 213, 225, 0.55)', borderRadius: '3px', overflow: 'hidden' }}>
-                          <div
-                            style={{
-                              width: `${row.percent}%`,
-                              height: '100%',
-                              background: row.percent >= 75 ? '#10b981' : row.percent >= 50 ? '#3b82f6' : '#f59e0b',
-                              borderRadius: '3px',
-                            }}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                          <div style={{ height: '6px', background: 'rgba(203, 213, 225, 0.55)', borderRadius: '3px', overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${row.percent}%`,
+                                height: '100%',
+                                background: row.percent >= 75 ? '#10b981' : row.percent >= 50 ? '#3b82f6' : '#f59e0b',
+                                borderRadius: '3px',
+                              }}
+                            />
+                          </div>
+                        </td>
+                        <td style={{ padding: '10px 8px', textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            {outcome === 'promoted' && (
+                              <span className="badge badge-present" style={{ fontSize: '0.72rem' }}>Promovido</span>
+                            )}
+                            {(outcome === 'graduated' || row.studentStatus === 'graduated') && (
+                              <span className="badge badge-level" style={{ fontSize: '0.72rem', background: 'rgba(139, 92, 246, 0.14)', color: '#6d28d9' }}>
+                                <Award size={11} /> Graduado
+                              </span>
+                            )}
+                            {outcome === 'repeated' && (
+                              <span className="badge badge-absent" style={{ fontSize: '0.72rem' }}>Reprobado (Repite)</span>
+                            )}
+
+                            {!isLastLevel ? (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                style={{ padding: '4px 9px', fontSize: '0.74rem' }}
+                                onClick={() => handleEvaluateStudent(row.studentId, row.studentName, 'promote')}
+                                title={`Promover a ${reportData.nextLevel.name}`}
+                              >
+                                <ArrowUpRight size={13} /> Promover
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                style={{ padding: '4px 9px', fontSize: '0.74rem', background: '#7c3aed', borderColor: '#6d28d9' }}
+                                onClick={() => handleEvaluateStudent(row.studentId, row.studentName, 'graduate')}
+                                title="Culminar toda la capacitación del discipulado"
+                              >
+                                <Award size={13} /> Culminar
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              className="btn btn-danger-outline btn-sm"
+                              style={{ padding: '4px 9px', fontSize: '0.74rem' }}
+                              onClick={() => handleEvaluateStudent(row.studentId, row.studentName, 'repeat')}
+                              title="Reprobar para volver a cursar este nivel en el siguiente periodo"
+                            >
+                              <RotateCcw size={12} /> Reprobar
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

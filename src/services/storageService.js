@@ -734,6 +734,7 @@ export const storageService = {
       totalClasses,
       teacherIds,
       studentIds,
+      evaluations: period.evaluations && typeof period.evaluations === 'object' ? period.evaluations : {},
       isActive,
       createdAt: period.createdAt || nowIso,
       updatedAt: nowIso,
@@ -755,6 +756,130 @@ export const storageService = {
     data.periods = (data.periods || []).filter(p => p.id !== periodId);
     this.saveData(data);
     return { success: true };
+  },
+
+  // Obtener el siguiente nivel en orden según la lista de niveles
+  getNextLevel(currentLevelId, dataOverride = null) {
+    const data = dataOverride || this.getData();
+    const levels = data.levels || [];
+    const idx = levels.findIndex(l => l.id === currentLevelId);
+    if (idx === -1 || idx >= levels.length - 1) return null;
+    return levels[idx + 1];
+  },
+
+  // Promover al siguiente nivel, reprobar (repetir en el siguiente periodo) o culminar capacitación (graduar)
+  evaluateStudent({ studentId, periodId = null, action }) {
+    const data = this.getData();
+    if (!Array.isArray(data.periods)) data.periods = [];
+    const studentIdx = (data.students || []).findIndex(s => s.id === studentId);
+    if (studentIdx === -1) {
+      return { success: false, error: 'Estudiante no encontrado.' };
+    }
+
+    const student = data.students[studentIdx];
+    const nowIso = new Date().toISOString();
+
+    // Resolver el periodo donde se evalúa (si se pasó periodId o el periodo activo del nivel actual)
+    const targetPeriodIdx = periodId
+      ? data.periods.findIndex(p => p.id === periodId)
+      : data.periods.findIndex(p => p.levelId === student.levelId && p.isActive);
+
+    const currentLevelId = targetPeriodIdx >= 0 ? data.periods[targetPeriodIdx].levelId : student.levelId;
+    const nextLevel = this.getNextLevel(currentLevelId, data);
+
+    let outcome = action;
+    if (action === 'promote') {
+      if (nextLevel) {
+        data.students[studentIdx] = {
+          ...student,
+          levelId: nextLevel.id,
+          status: 'active',
+          updatedAt: nowIso,
+        };
+        // Agregar al periodo activo del siguiente nivel si existe
+        const nextActivePeriodIdx = data.periods.findIndex(p => p.levelId === nextLevel.id && p.isActive);
+        if (nextActivePeriodIdx >= 0) {
+          const nextStudentIds = Array.isArray(data.periods[nextActivePeriodIdx].studentIds)
+            ? data.periods[nextActivePeriodIdx].studentIds
+            : [];
+          if (!nextStudentIds.includes(studentId)) {
+            data.periods[nextActivePeriodIdx] = {
+              ...data.periods[nextActivePeriodIdx],
+              studentIds: [...nextStudentIds, studentId],
+              updatedAt: nowIso,
+            };
+          }
+        }
+        outcome = 'promoted';
+      } else {
+        // Es el último nivel: culmina toda la capacitación
+        data.students[studentIdx] = {
+          ...student,
+          status: 'graduated',
+          updatedAt: nowIso,
+        };
+        outcome = 'graduated';
+      }
+    } else if (action === 'graduate') {
+      data.students[studentIdx] = {
+        ...student,
+        status: 'graduated',
+        updatedAt: nowIso,
+      };
+      outcome = 'graduated';
+    } else if (action === 'repeat') {
+      data.students[studentIdx] = {
+        ...student,
+        levelId: currentLevelId,
+        status: 'active',
+        updatedAt: nowIso,
+      };
+      // Si ya existe otro periodo activo en el mismo nivel, incluirlo para que lo vuelva a cursar
+      const activeSameLevelIdx = data.periods.findIndex(
+        p => p.levelId === currentLevelId && p.isActive && p.id !== periodId
+      );
+      if (activeSameLevelIdx >= 0) {
+        const activeStudentIds = Array.isArray(data.periods[activeSameLevelIdx].studentIds)
+          ? data.periods[activeSameLevelIdx].studentIds
+          : [];
+        if (!activeStudentIds.includes(studentId)) {
+          data.periods[activeSameLevelIdx] = {
+            ...data.periods[activeSameLevelIdx],
+            studentIds: [...activeStudentIds, studentId],
+            updatedAt: nowIso,
+          };
+        }
+      }
+      outcome = 'repeated';
+    } else {
+      return { success: false, error: 'Acción de evaluación no válida.' };
+    }
+
+    if (targetPeriodIdx >= 0) {
+      const existingEvals = data.periods[targetPeriodIdx].evaluations && typeof data.periods[targetPeriodIdx].evaluations === 'object'
+        ? data.periods[targetPeriodIdx].evaluations
+        : {};
+      data.periods[targetPeriodIdx] = {
+        ...data.periods[targetPeriodIdx],
+        evaluations: {
+          ...existingEvals,
+          [studentId]: {
+            outcome,
+            targetLevelId: outcome === 'promoted' && nextLevel ? nextLevel.id : currentLevelId,
+            evaluatedAt: nowIso,
+          },
+        },
+        updatedAt: nowIso,
+      };
+    }
+
+    this.saveData(data);
+    return {
+      success: true,
+      outcome,
+      student: data.students[studentIdx],
+      nextLevel: outcome === 'promoted' ? nextLevel : null,
+    };
   },
 
   // Gestión de Profesores

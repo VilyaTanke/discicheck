@@ -95,6 +95,7 @@ export function initDb() {
       totalClasses INTEGER DEFAULT 12,
       teacherIds TEXT DEFAULT '[]',
       studentIds TEXT DEFAULT '[]',
+      evaluations TEXT DEFAULT '{}',
       isActive INTEGER DEFAULT 1,
       createdAt TEXT,
       updatedAt TEXT
@@ -135,6 +136,10 @@ export function initDb() {
   const attCols = db.prepare('PRAGMA table_info(attendance)').all();
   if (!attCols.some(c => c.name === 'periodId')) {
     db.exec(`ALTER TABLE attendance ADD COLUMN periodId TEXT DEFAULT ''`);
+  }
+  const perCols = db.prepare('PRAGMA table_info(periods)').all();
+  if (!perCols.some(c => c.name === 'evaluations')) {
+    db.exec(`ALTER TABLE periods ADD COLUMN evaluations TEXT DEFAULT '{}'`);
   }
   db.exec(`CREATE INDEX IF NOT EXISTS idx_attendance_period ON attendance(periodId);`);
 
@@ -341,8 +346,8 @@ export function seedInitialData() {
   `);
 
   const insertPeriod = db.prepare(`
-    INSERT OR REPLACE INTO periods (id, levelId, name, startDate, endDate, totalClasses, teacherIds, studentIds, isActive, createdAt, updatedAt)
-    VALUES (@id, @levelId, @name, @startDate, @endDate, @totalClasses, @teacherIds, @studentIds, @isActive, @createdAt, @updatedAt)
+    INSERT OR REPLACE INTO periods (id, levelId, name, startDate, endDate, totalClasses, teacherIds, studentIds, evaluations, isActive, createdAt, updatedAt)
+    VALUES (@id, @levelId, @name, @startDate, @endDate, @totalClasses, @teacherIds, @studentIds, @evaluations, @isActive, @createdAt, @updatedAt)
   `);
 
   const insertHomework = db.prepare(`
@@ -365,7 +370,7 @@ export function seedInitialData() {
     for (const lvl of INITIAL_LEVELS) insertLevel.run(lvl);
     for (const tch of INITIAL_TEACHERS) insertTeacher.run(tch);
     for (const std of INITIAL_STUDENTS) insertStudent.run(std);
-    for (const per of INITIAL_PERIODS) insertPeriod.run({ ...per, createdAt: nowIso, updatedAt: nowIso });
+    for (const per of INITIAL_PERIODS) insertPeriod.run({ ...per, evaluations: '{}', createdAt: nowIso, updatedAt: nowIso });
     for (const att of INITIAL_ATTENDANCE) insertAttendance.run(att);
     for (const hw of INITIAL_HOMEWORK) insertHomework.run({ ...hw, createdAt: nowIso });
     for (const sub of INITIAL_SUBMISSIONS) insertSub.run(sub);
@@ -394,6 +399,7 @@ export function getAllData() {
     ...p,
     teacherIds: p.teacherIds ? JSON.parse(p.teacherIds) : [],
     studentIds: p.studentIds ? JSON.parse(p.studentIds) : [],
+    evaluations: p.evaluations ? JSON.parse(p.evaluations) : {},
     isActive: Boolean(p.isActive),
     totalClasses: Number(p.totalClasses) || 12,
   }));
@@ -458,8 +464,8 @@ export function saveAllData(data) {
   `);
 
   const insertPeriod = db.prepare(`
-    INSERT OR REPLACE INTO periods (id, levelId, name, startDate, endDate, totalClasses, teacherIds, studentIds, isActive, createdAt, updatedAt)
-    VALUES (@id, @levelId, @name, @startDate, @endDate, @totalClasses, @teacherIds, @studentIds, @isActive, @createdAt, @updatedAt)
+    INSERT OR REPLACE INTO periods (id, levelId, name, startDate, endDate, totalClasses, teacherIds, studentIds, evaluations, isActive, createdAt, updatedAt)
+    VALUES (@id, @levelId, @name, @startDate, @endDate, @totalClasses, @teacherIds, @studentIds, @evaluations, @isActive, @createdAt, @updatedAt)
   `);
 
   const insertHomework = db.prepare(`
@@ -524,6 +530,7 @@ export function saveAllData(data) {
           totalClasses: Number(p.totalClasses) || 12,
           teacherIds: JSON.stringify(Array.isArray(p.teacherIds) ? p.teacherIds : []),
           studentIds: JSON.stringify(Array.isArray(p.studentIds) ? p.studentIds : []),
+          evaluations: JSON.stringify(p.evaluations && typeof p.evaluations === 'object' ? p.evaluations : {}),
           isActive: p.isActive !== false ? 1 : 0,
           createdAt: p.createdAt || new Date().toISOString(),
           updatedAt: p.updatedAt || new Date().toISOString(),
@@ -688,6 +695,7 @@ export function savePeriodRecord(period) {
   const nowIso = new Date().toISOString();
   const teacherIds = Array.isArray(period.teacherIds) ? period.teacherIds : [];
   const studentIds = Array.isArray(period.studentIds) ? period.studentIds : [];
+  const evaluations = period.evaluations && typeof period.evaluations === 'object' ? period.evaluations : {};
   const isActive = period.isActive !== false ? 1 : 0;
 
   const transaction = db.transaction(() => {
@@ -695,8 +703,8 @@ export function savePeriodRecord(period) {
       db.prepare('UPDATE periods SET isActive = 0 WHERE levelId = ? AND id != ?').run(period.levelId, id);
     }
     db.prepare(`
-      INSERT OR REPLACE INTO periods (id, levelId, name, startDate, endDate, totalClasses, teacherIds, studentIds, isActive, createdAt, updatedAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT OR REPLACE INTO periods (id, levelId, name, startDate, endDate, totalClasses, teacherIds, studentIds, evaluations, isActive, createdAt, updatedAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       period.levelId,
@@ -706,6 +714,7 @@ export function savePeriodRecord(period) {
       Number(period.totalClasses) || 12,
       JSON.stringify(teacherIds),
       JSON.stringify(studentIds),
+      JSON.stringify(evaluations),
       isActive,
       period.createdAt || nowIso,
       nowIso
