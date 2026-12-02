@@ -123,7 +123,6 @@ export function initDb() {
     CREATE INDEX IF NOT EXISTS idx_attendance_student_date ON attendance(studentId, date);
     CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(date);
     CREATE INDEX IF NOT EXISTS idx_attendance_level ON attendance(levelId);
-    CREATE INDEX IF NOT EXISTS idx_attendance_period ON attendance(periodId);
     CREATE INDEX IF NOT EXISTS idx_periods_level ON periods(levelId);
     CREATE INDEX IF NOT EXISTS idx_students_level ON students(levelId);
     CREATE INDEX IF NOT EXISTS idx_students_phone ON students(phone);
@@ -137,6 +136,7 @@ export function initDb() {
   if (!attCols.some(c => c.name === 'periodId')) {
     db.exec(`ALTER TABLE attendance ADD COLUMN periodId TEXT DEFAULT ''`);
   }
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_attendance_period ON attendance(periodId);`);
 
   // Semilla inicial si la base de datos está vacía
   const countLevels = db.prepare('SELECT COUNT(*) as count FROM levels').get().count;
