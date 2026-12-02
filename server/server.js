@@ -17,6 +17,8 @@ import {
   deleteTeacherRecord,
   saveLevelRecord,
   deleteLevelRecord,
+  savePeriodRecord,
+  deletePeriodRecord,
   saveHomeworkRecord,
   deleteHomeworkRecord,
   toggleSubmissionRecord,
@@ -153,6 +155,27 @@ app.delete('/api/levels/:id', (req, res) => {
   } catch (err) {
     console.error('Error al eliminar nivel:', err);
     res.status(500).json({ error: 'Error al eliminar nivel', details: err.message });
+  }
+});
+
+// Periodos por Nivel
+app.post('/api/periods', (req, res) => {
+  try {
+    const period = savePeriodRecord(req.body);
+    res.json({ success: true, period });
+  } catch (err) {
+    console.error('Error al guardar periodo:', err);
+    res.status(500).json({ error: 'Error al guardar periodo', details: err.message });
+  }
+});
+
+app.delete('/api/periods/:id', (req, res) => {
+  try {
+    deletePeriodRecord(req.params.id);
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error al eliminar periodo:', err);
+    res.status(500).json({ error: 'Error al eliminar periodo', details: err.message });
   }
 });
 

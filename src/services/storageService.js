@@ -185,23 +185,58 @@ export const INITIAL_DATA = {
       notes: 'Coordinador del grupo de bienvenida.',
     },
   ],
+  periods: [
+    {
+      id: 'per-lvl-1-2026-1',
+      levelId: 'lvl-1',
+      name: '2026 - Periodo 1',
+      startDate: '2026-09-01',
+      endDate: '2026-12-15',
+      totalClasses: 12,
+      teacherIds: ['tch-1'],
+      studentIds: ['std-101', 'std-102', 'std-103', 'std-104'],
+      isActive: true,
+    },
+    {
+      id: 'per-lvl-2-2026-1',
+      levelId: 'lvl-2',
+      name: '2026 - Periodo 1',
+      startDate: '2026-08-15',
+      endDate: '2026-12-15',
+      totalClasses: 12,
+      teacherIds: ['tch-2'],
+      studentIds: ['std-201', 'std-202', 'std-203'],
+      isActive: true,
+    },
+    {
+      id: 'per-lvl-3-2026-1',
+      levelId: 'lvl-3',
+      name: '2026 - Periodo 1',
+      startDate: '2026-07-10',
+      endDate: '2026-12-15',
+      totalClasses: 12,
+      teacherIds: ['tch-3'],
+      studentIds: ['std-301', 'std-302'],
+      isActive: true,
+    },
+  ],
   attendance: [
     // Historial para probar ausencias y semáforos
     // Semana pasada
-    { id: 'att-1', studentId: 'std-101', levelId: 'lvl-1', date: '2026-09-09', timestamp: '2026-09-09T19:25:00Z', status: 'present', checkedInBy: 'student_self' },
-    { id: 'att-2', studentId: 'std-102', levelId: 'lvl-1', date: '2026-09-09', timestamp: '2026-09-09T19:28:00Z', status: 'present', checkedInBy: 'student_self' },
-    { id: 'att-3', studentId: 'std-103', levelId: 'lvl-1', date: '2026-09-09', timestamp: '2026-09-09T19:35:00Z', status: 'present', checkedInBy: 'student_self' },
-    { id: 'att-4', studentId: 'std-104', levelId: 'lvl-1', date: '2026-09-09', timestamp: '2026-09-09T19:30:00Z', status: 'absent', checkedInBy: 'admin' },
+    { id: 'att-1', studentId: 'std-101', levelId: 'lvl-1', periodId: 'per-lvl-1-2026-1', date: '2026-09-09', timestamp: '2026-09-09T19:25:00Z', status: 'present', checkedInBy: 'student_self' },
+    { id: 'att-2', studentId: 'std-102', levelId: 'lvl-1', periodId: 'per-lvl-1-2026-1', date: '2026-09-09', timestamp: '2026-09-09T19:28:00Z', status: 'present', checkedInBy: 'student_self' },
+    { id: 'att-3', studentId: 'std-103', levelId: 'lvl-1', periodId: 'per-lvl-1-2026-1', date: '2026-09-09', timestamp: '2026-09-09T19:35:00Z', status: 'present', checkedInBy: 'student_self' },
+    { id: 'att-4', studentId: 'std-104', levelId: 'lvl-1', periodId: 'per-lvl-1-2026-1', date: '2026-09-09', timestamp: '2026-09-09T19:30:00Z', status: 'absent', checkedInBy: 'admin' },
 
     // Semana antepasada Nivel 2
-    { id: 'att-5', studentId: 'std-201', levelId: 'lvl-2', date: '2026-09-11', timestamp: '2026-09-11T19:20:00Z', status: 'present', checkedInBy: 'student_self' },
-    { id: 'att-6', studentId: 'std-202', levelId: 'lvl-2', date: '2026-09-11', timestamp: '2026-09-11T19:22:00Z', status: 'present', checkedInBy: 'student_self' },
-    { id: 'att-7', studentId: 'std-203', levelId: 'lvl-2', date: '2026-09-11', timestamp: '2026-09-11T19:30:00Z', status: 'absent', checkedInBy: 'admin' },
+    { id: 'att-5', studentId: 'std-201', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-11', timestamp: '2026-09-11T19:20:00Z', status: 'present', checkedInBy: 'student_self' },
+    { id: 'att-6', studentId: 'std-202', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-11', timestamp: '2026-09-11T19:22:00Z', status: 'present', checkedInBy: 'student_self' },
+    { id: 'att-7', studentId: 'std-203', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-11', timestamp: '2026-09-11T19:30:00Z', status: 'absent', checkedInBy: 'admin' },
 
     // Semana anterior Nivel 2
-    { id: 'att-8', studentId: 'std-201', levelId: 'lvl-2', date: '2026-09-18', timestamp: '2026-09-18T19:24:00Z', status: 'present', checkedInBy: 'student_self' },
-    { id: 'att-9', studentId: 'std-202', levelId: 'lvl-2', date: '2026-09-18', timestamp: '2026-09-18T19:21:00Z', status: 'present', checkedInBy: 'student_self' },
-    { id: 'att-10', studentId: 'std-203', levelId: 'lvl-2', date: '2026-09-18', timestamp: '2026-09-18T19:30:00Z', status: 'absent', checkedInBy: 'admin' },
+    { id: 'att-8', studentId: 'std-201', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-18', timestamp: '2026-09-18T19:24:00Z', status: 'present', checkedInBy: 'student_self' },
+    { id: 'att-9', studentId: 'std-202', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-18', timestamp: '2026-09-18T19:21:00Z', status: 'present', checkedInBy: 'student_self' },
+    { id: 'att-10', studentId: 'std-203', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-18', timestamp: '2026-09-18T19:30:00Z', status: 'absent', checkedInBy: 'admin' },
   ],
   homework: [
     // Nivel 1 - Fundamentos de la Fe
@@ -272,6 +307,20 @@ export const storageService = {
             ...l,
             teacherIds: Array.isArray(l.teacherIds) ? l.teacherIds : (l.teacherId ? [l.teacherId] : []),
             totalClasses: Number(l.totalClasses) || 12,
+          }));
+        }
+        if (!Array.isArray(parsed.periods) || parsed.periods.length === 0) {
+          const year = new Date().getFullYear();
+          parsed.periods = (parsed.levels || []).map((lvl) => ({
+            id: `per-${lvl.id}-init`,
+            levelId: lvl.id,
+            name: `${year} - Periodo 1`,
+            startDate: '',
+            endDate: '',
+            totalClasses: Number(lvl.totalClasses) || 12,
+            teacherIds: Array.isArray(lvl.teacherIds) ? lvl.teacherIds : (lvl.teacherId ? [lvl.teacherId] : []),
+            studentIds: (parsed.students || []).filter(s => s.levelId === lvl.id).map(s => s.id),
+            isActive: true,
           }));
         }
         if (!parsed.homework) {
@@ -414,9 +463,11 @@ export const storageService = {
   },
 
   // Fichar o registrar asistencia (presente, falta, justificada)
-  recordAttendance({ studentId, levelId, date = null, status = 'present', checkedInBy = 'student_self', notes = '' }) {
+  recordAttendance({ studentId, levelId, periodId = null, date = null, status = 'present', checkedInBy = 'student_self', notes = '' }) {
     const data = this.getData();
     const recordDate = date || new Date().toISOString().slice(0, 10);
+    const activePeriod = (data.periods || []).find(p => p.levelId === levelId && p.isActive);
+    const resolvedPeriodId = periodId || activePeriod?.id || '';
     
     // Buscar si ya existe un registro de asistencia para este alumno en esta fecha
     const existingIndex = (data.attendance || []).findIndex(
@@ -430,6 +481,7 @@ export const storageService = {
       data.attendance[existingIndex] = {
         ...data.attendance[existingIndex],
         levelId: levelId || data.attendance[existingIndex].levelId,
+        periodId: resolvedPeriodId || data.attendance[existingIndex].periodId || '',
         status,
         timestamp: nowIso,
         checkedInBy: checkedInBy || data.attendance[existingIndex].checkedInBy,
@@ -441,6 +493,7 @@ export const storageService = {
         id: `att-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
         studentId,
         levelId,
+        periodId: resolvedPeriodId,
         date: recordDate,
         timestamp: nowIso,
         status,
@@ -452,7 +505,7 @@ export const storageService = {
     }
 
     this.saveData(data);
-    return { success: true, date: recordDate, timestamp: nowIso };
+    return { success: true, date: recordDate, periodId: resolvedPeriodId, timestamp: nowIso };
   },
 
   // Eliminar registro de asistencia
@@ -553,6 +606,7 @@ export const storageService = {
   // Gestión de Niveles
   saveLevel(level) {
     const data = this.getData();
+    if (!Array.isArray(data.periods)) data.periods = [];
     const teacherIds = Array.isArray(level.teacherIds)
       ? level.teacherIds
       : (level.teacherId ? [level.teacherId] : []);
@@ -566,14 +620,43 @@ export const storageService = {
 
     if (formattedLevel.id) {
       const idx = data.levels.findIndex(l => l.id === formattedLevel.id);
-      if (idx >= 0) data.levels[idx] = { ...data.levels[idx], ...formattedLevel };
+      if (idx >= 0) {
+        data.levels[idx] = { ...data.levels[idx], ...formattedLevel };
+        // Mantener sincronizado el periodo activo del nivel si existe
+        const activePeriodIdx = data.periods.findIndex(p => p.levelId === formattedLevel.id && p.isActive);
+        if (activePeriodIdx >= 0) {
+          data.periods[activePeriodIdx] = {
+            ...data.periods[activePeriodIdx],
+            totalClasses: formattedLevel.totalClasses,
+            teacherIds: formattedLevel.teacherIds,
+            ...(level.periodName ? { name: level.periodName.trim() } : {}),
+            updatedAt: new Date().toISOString(),
+          };
+        }
+      }
     } else {
+      const newLevelId = `lvl-${Date.now()}`;
       const newLevel = {
         ...formattedLevel,
-        id: `lvl-${Date.now()}`,
+        id: newLevelId,
         isActive: true,
       };
       data.levels.push(newLevel);
+
+      // Crear el periodo inicial del nuevo nivel
+      const periodName = (level.periodName || '').trim() || `${new Date().getFullYear()} - Periodo 1`;
+      data.periods.push({
+        id: `per-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        levelId: newLevelId,
+        name: periodName,
+        startDate: level.startDate || new Date().toISOString().slice(0, 10),
+        endDate: level.endDate || '',
+        totalClasses: formattedLevel.totalClasses,
+        teacherIds: formattedLevel.teacherIds,
+        studentIds: [],
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      });
     }
     this.saveData(data);
   },
@@ -581,7 +664,97 @@ export const storageService = {
   deleteLevel(levelId) {
     const data = this.getData();
     data.levels = data.levels.filter(l => l.id !== levelId);
+    data.periods = (data.periods || []).filter(p => p.levelId !== levelId);
     this.saveData(data);
+  },
+
+  // ═══ Gestión de Periodos por Nivel ═══
+  getPeriods(levelId = null, dataOverride = null) {
+    const data = dataOverride || this.getData();
+    const periods = data.periods || [];
+    if (!levelId) return periods;
+    return periods.filter(p => p.levelId === levelId);
+  },
+
+  getActivePeriod(levelId, dataOverride = null) {
+    const periods = this.getPeriods(levelId, dataOverride);
+    return periods.find(p => p.isActive) || periods[0] || null;
+  },
+
+  getPeriodAttendance(period, attendanceList = []) {
+    if (!period) return [];
+    return attendanceList.filter(a => {
+      if (a.periodId) return a.periodId === period.id;
+      if (a.levelId !== period.levelId) return false;
+      if (period.startDate && a.date < period.startDate) return false;
+      if (period.endDate && a.date > period.endDate) return false;
+      return true;
+    });
+  },
+
+  savePeriod(period) {
+    const data = this.getData();
+    if (!Array.isArray(data.periods)) data.periods = [];
+    const nowIso = new Date().toISOString();
+    const isActive = period.isActive !== false;
+    const teacherIds = Array.isArray(period.teacherIds) ? period.teacherIds : [];
+    const studentIds = Array.isArray(period.studentIds) ? period.studentIds : [];
+    const totalClasses = Number(period.totalClasses) || 12;
+
+    if (!period.levelId || !(period.name || '').trim()) {
+      return { success: false, error: 'El nivel y el nombre del periodo son obligatorios.' };
+    }
+
+    const id = period.id || `per-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+
+    // Si este periodo queda activo, desactivar los demás del mismo nivel
+    if (isActive) {
+      data.periods = data.periods.map(p =>
+        p.levelId === period.levelId && p.id !== id ? { ...p, isActive: false } : p
+      );
+
+      // Sincronizar configuración activa del nivel (totalClasses y teacherIds)
+      const lvlIdx = (data.levels || []).findIndex(l => l.id === period.levelId);
+      if (lvlIdx >= 0) {
+        data.levels[lvlIdx] = {
+          ...data.levels[lvlIdx],
+          totalClasses,
+          teacherIds,
+          teacherId: teacherIds[0] || '',
+        };
+      }
+    }
+
+    const formattedPeriod = {
+      id,
+      levelId: period.levelId,
+      name: period.name.trim(),
+      startDate: period.startDate || '',
+      endDate: period.endDate || '',
+      totalClasses,
+      teacherIds,
+      studentIds,
+      isActive,
+      createdAt: period.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+
+    const existingIdx = data.periods.findIndex(p => p.id === id);
+    if (existingIdx >= 0) {
+      data.periods[existingIdx] = { ...data.periods[existingIdx], ...formattedPeriod };
+    } else {
+      data.periods.push(formattedPeriod);
+    }
+
+    this.saveData(data);
+    return { success: true, period: formattedPeriod };
+  },
+
+  deletePeriod(periodId) {
+    const data = this.getData();
+    data.periods = (data.periods || []).filter(p => p.id !== periodId);
+    this.saveData(data);
+    return { success: true };
   },
 
   // Gestión de Profesores

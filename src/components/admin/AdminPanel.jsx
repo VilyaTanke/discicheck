@@ -5,12 +5,11 @@ import React, { useState } from 'react';
 import { 
   Users, 
   Layers, 
-  UserCheck, 
   GraduationCap, 
   Settings, 
-  ClipboardList, 
   CalendarCheck,
-  ShieldCheck
+  ShieldCheck,
+  CalendarRange
 } from 'lucide-react';
 import LevelsManager from './LevelsManager';
 import TeachersManager from './TeachersManager';
@@ -18,6 +17,7 @@ import StudentsManager from './StudentsManager';
 import AbsenceTracker from './AbsenceTracker';
 import BackupSettings from './BackupSettings';
 import AdminsManager from './AdminsManager';
+import PeriodsManager from './PeriodsManager';
 
 export default function AdminPanel({ data }) {
   const [activeTab, setActiveTab] = useState('attendance');
@@ -26,6 +26,7 @@ export default function AdminPanel({ data }) {
     { id: 'attendance', label: 'Inasistencias y Faltas', icon: CalendarCheck },
     { id: 'students', label: 'Estudiantes', icon: Users },
     { id: 'levels', label: 'Niveles', icon: Layers },
+    { id: 'periods', label: 'Periodos', icon: CalendarRange },
     { id: 'teachers', label: 'Profesores', icon: GraduationCap },
     { id: 'admins', label: 'Administradores', icon: ShieldCheck },
     { id: 'backup', label: 'Datos y Respaldo', icon: Settings },
@@ -72,6 +73,7 @@ export default function AdminPanel({ data }) {
       {activeTab === 'attendance' && <AbsenceTracker data={data} />}
       {activeTab === 'students' && <StudentsManager data={data} />}
       {activeTab === 'levels' && <LevelsManager data={data} />}
+      {activeTab === 'periods' && <PeriodsManager data={data} />}
       {activeTab === 'teachers' && <TeachersManager data={data} />}
       {activeTab === 'admins' && <AdminsManager data={data} />}
       {activeTab === 'backup' && <BackupSettings data={data} onNavigateTab={setActiveTab} />}

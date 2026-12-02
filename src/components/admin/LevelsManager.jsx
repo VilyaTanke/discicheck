@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Plus, Edit2, Trash2, BookOpen, Clock, MapPin, User, Users, Check, X } from 'lucide-react';
+import { Plus, Edit2, Trash2, BookOpen, Clock, MapPin, User, Users, Check, X, CalendarRange } from 'lucide-react';
 import { storageService } from '../../services/storageService';
 
 export default function LevelsManager({ data }) {
-  const { levels = [], teachers = [], students = [], attendance = [] } = data;
+  const { levels = [], periods = [], teachers = [], students = [], attendance = [] } = data;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLevel, setEditingLevel] = useState(null);
 
@@ -14,6 +14,7 @@ export default function LevelsManager({ data }) {
     time: '19:30 - 21:00',
     room: '',
     totalClasses: 12,
+    periodName: '',
     teacherIds: [],
   });
 
@@ -26,6 +27,7 @@ export default function LevelsManager({ data }) {
       time: '19:30 - 21:00',
       room: '',
       totalClasses: 12,
+      periodName: `${new Date().getFullYear()} - Periodo 1`,
       teacherIds: teachers[0]?.id ? [teachers[0].id] : [],
     });
     setIsModalOpen(true);
@@ -33,6 +35,7 @@ export default function LevelsManager({ data }) {
 
   const openEditModal = (level) => {
     setEditingLevel(level);
+    const activePeriod = periods.find(p => p.levelId === level.id && p.isActive);
     const initialTeacherIds = Array.isArray(level.teacherIds)
       ? level.teacherIds
       : (level.teacherId ? [level.teacherId] : []);
@@ -44,6 +47,7 @@ export default function LevelsManager({ data }) {
       time: level.time || '19:30 - 21:00',
       room: level.room || '',
       totalClasses: Number(level.totalClasses) || 12,
+      periodName: activePeriod?.name || `${new Date().getFullYear()} - Periodo 1`,
       teacherIds: initialTeacherIds,
     });
     setIsModalOpen(true);
@@ -100,13 +104,18 @@ export default function LevelsManager({ data }) {
       {/* Grid de Tarjetas de Niveles */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '16px' }}>
         {levels.map(level => {
+          const activePeriod = periods.find(p => p.levelId === level.id && p.isActive);
+          const levelPeriodsCount = periods.filter(p => p.levelId === level.id).length;
           const assignedTeachers = teachers.filter(t => 
             (Array.isArray(level.teacherIds) && level.teacherIds.includes(t.id)) || t.id === level.teacherId
           );
           const studentCount = students.filter(s => s.levelId === level.id).length;
-          const heldClassDates = [...new Set(attendance.filter(a => a.levelId === level.id).map(a => a.date))];
+          const levelAttendance = activePeriod
+            ? storageService.getPeriodAttendance(activePeriod, attendance)
+            : attendance.filter(a => a.levelId === level.id);
+          const heldClassDates = [...new Set(levelAttendance.map(a => a.date))];
           const classesHeld = heldClassDates.length;
-          const totalClasses = Number(level.totalClasses) || 12;
+          const totalClasses = Number(activePeriod?.totalClasses || level.totalClasses) || 12;
           const classesRemaining = Math.max(0, totalClasses - classesHeld);
 
           return (
@@ -192,6 +201,16 @@ export default function LevelsManager({ data }) {
                   </div>
                 </div>
                 <div style={{ marginTop: '12px', background: 'var(--c-sky-lightest)', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
+                  {activePeriod && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: '#2A5D8A', fontWeight: '700', marginBottom: '6px' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <CalendarRange size={12} /> {activePeriod.name}
+                      </span>
+                      <span style={{ color: 'var(--text-muted)', fontWeight: '600' }}>
+                        {levelPeriodsCount} periodo(s)
+                      </span>
+                    </div>
+                  )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-main)', marginBottom: '5px' }}>
                     <span>Clases: {classesHeld} dadas</span>
                     <span style={{ color: classesRemaining > 0 ? '#b45309' : '#059669' }}>
@@ -319,6 +338,23 @@ export default function LevelsManager({ data }) {
                       onChange={(e) => setFormData({ ...formData, totalClasses: parseInt(e.target.value) || 12 })}
                     />
                   </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <CalendarRange size={14} color="#3b82f6" /> Identificador del Periodo Actual *
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    required
+                    placeholder="Ej. 2026 - Periodo 1"
+                    value={formData.periodName}
+                    onChange={(e) => setFormData({ ...formData, periodName: e.target.value })}
+                  />
+                  <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem', display: 'block', marginTop: '4px' }}>
+                    Identifica este ciclo de clases (puedes crear más periodos luego en la pestaña Periodos).
+                  </small>
                 </div>
 
                 <div className="form-group">

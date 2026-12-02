@@ -77,12 +77,27 @@ export function initDb() {
       id TEXT PRIMARY KEY,
       studentId TEXT NOT NULL,
       levelId TEXT NOT NULL,
+      periodId TEXT DEFAULT '',
       date TEXT NOT NULL,
       timestamp TEXT NOT NULL,
       status TEXT DEFAULT 'present',
       checkedInBy TEXT DEFAULT 'student_self',
       notes TEXT DEFAULT '',
       createdAt TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS periods (
+      id TEXT PRIMARY KEY,
+      levelId TEXT NOT NULL,
+      name TEXT NOT NULL,
+      startDate TEXT DEFAULT '',
+      endDate TEXT DEFAULT '',
+      totalClasses INTEGER DEFAULT 12,
+      teacherIds TEXT DEFAULT '[]',
+      studentIds TEXT DEFAULT '[]',
+      isActive INTEGER DEFAULT 1,
+      createdAt TEXT,
+      updatedAt TEXT
     );
 
     CREATE TABLE IF NOT EXISTS homework (
@@ -108,12 +123,20 @@ export function initDb() {
     CREATE INDEX IF NOT EXISTS idx_attendance_student_date ON attendance(studentId, date);
     CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(date);
     CREATE INDEX IF NOT EXISTS idx_attendance_level ON attendance(levelId);
+    CREATE INDEX IF NOT EXISTS idx_attendance_period ON attendance(periodId);
+    CREATE INDEX IF NOT EXISTS idx_periods_level ON periods(levelId);
     CREATE INDEX IF NOT EXISTS idx_students_level ON students(levelId);
     CREATE INDEX IF NOT EXISTS idx_students_phone ON students(phone);
     CREATE INDEX IF NOT EXISTS idx_teachers_phone ON teachers(phone);
     CREATE INDEX IF NOT EXISTS idx_hw_level ON homework(levelId);
     CREATE INDEX IF NOT EXISTS idx_hw_sub_student_hw ON homework_submissions(studentId, homeworkId);
   `);
+
+  // Migración segura para bases de datos existentes sin columna periodId en attendance
+  const attCols = db.prepare('PRAGMA table_info(attendance)').all();
+  if (!attCols.some(c => c.name === 'periodId')) {
+    db.exec(`ALTER TABLE attendance ADD COLUMN periodId TEXT DEFAULT ''`);
+  }
 
   // Semilla inicial si la base de datos está vacía
   const countLevels = db.prepare('SELECT COUNT(*) as count FROM levels').get().count;
@@ -204,17 +227,53 @@ const INITIAL_STUDENTS = [
   { id: 'std-302', name: 'Esteban Paredes', documentId: '3002', phone: '+34622222333', password: '0000', levelId: 'lvl-3', status: 'active', enrolledAt: '2026-07-10', notes: 'Coordinador del grupo de bienvenida.' },
 ];
 
+const INITIAL_PERIODS = [
+  {
+    id: 'per-lvl-1-2026-1',
+    levelId: 'lvl-1',
+    name: '2026 - Periodo 1',
+    startDate: '2026-09-01',
+    endDate: '2026-12-15',
+    totalClasses: 12,
+    teacherIds: JSON.stringify(['tch-1']),
+    studentIds: JSON.stringify(['std-101', 'std-102', 'std-103', 'std-104']),
+    isActive: 1,
+  },
+  {
+    id: 'per-lvl-2-2026-1',
+    levelId: 'lvl-2',
+    name: '2026 - Periodo 1',
+    startDate: '2026-08-15',
+    endDate: '2026-12-15',
+    totalClasses: 12,
+    teacherIds: JSON.stringify(['tch-2']),
+    studentIds: JSON.stringify(['std-201', 'std-202', 'std-203']),
+    isActive: 1,
+  },
+  {
+    id: 'per-lvl-3-2026-1',
+    levelId: 'lvl-3',
+    name: '2026 - Periodo 1',
+    startDate: '2026-07-10',
+    endDate: '2026-12-15',
+    totalClasses: 12,
+    teacherIds: JSON.stringify(['tch-3']),
+    studentIds: JSON.stringify(['std-301', 'std-302']),
+    isActive: 1,
+  },
+];
+
 const INITIAL_ATTENDANCE = [
-  { id: 'att-1', studentId: 'std-101', levelId: 'lvl-1', date: '2026-09-09', timestamp: '2026-09-09T19:25:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
-  { id: 'att-2', studentId: 'std-102', levelId: 'lvl-1', date: '2026-09-09', timestamp: '2026-09-09T19:28:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
-  { id: 'att-3', studentId: 'std-103', levelId: 'lvl-1', date: '2026-09-09', timestamp: '2026-09-09T19:35:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
-  { id: 'att-4', studentId: 'std-104', levelId: 'lvl-1', date: '2026-09-09', timestamp: '2026-09-09T19:30:00Z', status: 'absent', checkedInBy: 'admin', notes: '' },
-  { id: 'att-5', studentId: 'std-201', levelId: 'lvl-2', date: '2026-09-11', timestamp: '2026-09-11T19:20:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
-  { id: 'att-6', studentId: 'std-202', levelId: 'lvl-2', date: '2026-09-11', timestamp: '2026-09-11T19:22:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
-  { id: 'att-7', studentId: 'std-203', levelId: 'lvl-2', date: '2026-09-11', timestamp: '2026-09-11T19:30:00Z', status: 'absent', checkedInBy: 'admin', notes: '' },
-  { id: 'att-8', studentId: 'std-201', levelId: 'lvl-2', date: '2026-09-18', timestamp: '2026-09-18T19:24:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
-  { id: 'att-9', studentId: 'std-202', levelId: 'lvl-2', date: '2026-09-18', timestamp: '2026-09-18T19:21:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
-  { id: 'att-10', studentId: 'std-203', levelId: 'lvl-2', date: '2026-09-18', timestamp: '2026-09-18T19:30:00Z', status: 'absent', checkedInBy: 'admin', notes: '' },
+  { id: 'att-1', studentId: 'std-101', levelId: 'lvl-1', periodId: 'per-lvl-1-2026-1', date: '2026-09-09', timestamp: '2026-09-09T19:25:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
+  { id: 'att-2', studentId: 'std-102', levelId: 'lvl-1', periodId: 'per-lvl-1-2026-1', date: '2026-09-09', timestamp: '2026-09-09T19:28:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
+  { id: 'att-3', studentId: 'std-103', levelId: 'lvl-1', periodId: 'per-lvl-1-2026-1', date: '2026-09-09', timestamp: '2026-09-09T19:35:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
+  { id: 'att-4', studentId: 'std-104', levelId: 'lvl-1', periodId: 'per-lvl-1-2026-1', date: '2026-09-09', timestamp: '2026-09-09T19:30:00Z', status: 'absent', checkedInBy: 'admin', notes: '' },
+  { id: 'att-5', studentId: 'std-201', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-11', timestamp: '2026-09-11T19:20:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
+  { id: 'att-6', studentId: 'std-202', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-11', timestamp: '2026-09-11T19:22:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
+  { id: 'att-7', studentId: 'std-203', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-11', timestamp: '2026-09-11T19:30:00Z', status: 'absent', checkedInBy: 'admin', notes: '' },
+  { id: 'att-8', studentId: 'std-201', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-18', timestamp: '2026-09-18T19:24:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
+  { id: 'att-9', studentId: 'std-202', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-18', timestamp: '2026-09-18T19:21:00Z', status: 'present', checkedInBy: 'student_self', notes: '' },
+  { id: 'att-10', studentId: 'std-203', levelId: 'lvl-2', periodId: 'per-lvl-2-2026-1', date: '2026-09-18', timestamp: '2026-09-18T19:30:00Z', status: 'absent', checkedInBy: 'admin', notes: '' },
 ];
 
 const INITIAL_HOMEWORK = [
@@ -277,8 +336,13 @@ export function seedInitialData() {
   `);
 
   const insertAttendance = db.prepare(`
-    INSERT OR REPLACE INTO attendance (id, studentId, levelId, date, timestamp, status, checkedInBy, notes)
-    VALUES (@id, @studentId, @levelId, @date, @timestamp, @status, @checkedInBy, @notes)
+    INSERT OR REPLACE INTO attendance (id, studentId, levelId, periodId, date, timestamp, status, checkedInBy, notes)
+    VALUES (@id, @studentId, @levelId, @periodId, @date, @timestamp, @status, @checkedInBy, @notes)
+  `);
+
+  const insertPeriod = db.prepare(`
+    INSERT OR REPLACE INTO periods (id, levelId, name, startDate, endDate, totalClasses, teacherIds, studentIds, isActive, createdAt, updatedAt)
+    VALUES (@id, @levelId, @name, @startDate, @endDate, @totalClasses, @teacherIds, @studentIds, @isActive, @createdAt, @updatedAt)
   `);
 
   const insertHomework = db.prepare(`
@@ -297,11 +361,13 @@ export function seedInitialData() {
   `);
 
   const transaction = db.transaction(() => {
+    const nowIso = new Date().toISOString();
     for (const lvl of INITIAL_LEVELS) insertLevel.run(lvl);
     for (const tch of INITIAL_TEACHERS) insertTeacher.run(tch);
     for (const std of INITIAL_STUDENTS) insertStudent.run(std);
+    for (const per of INITIAL_PERIODS) insertPeriod.run({ ...per, createdAt: nowIso, updatedAt: nowIso });
     for (const att of INITIAL_ATTENDANCE) insertAttendance.run(att);
-    for (const hw of INITIAL_HOMEWORK) insertHomework.run({ ...hw, createdAt: new Date().toISOString() });
+    for (const hw of INITIAL_HOMEWORK) insertHomework.run({ ...hw, createdAt: nowIso });
     for (const sub of INITIAL_SUBMISSIONS) insertSub.run(sub);
     for (const [key, val] of Object.entries(INITIAL_SETTINGS)) {
       insertSetting.run(key, typeof val === 'object' ? JSON.stringify(val) : String(val));
@@ -323,6 +389,14 @@ export function getAllData() {
 
   const teachers = db.prepare('SELECT * FROM teachers').all();
   const students = db.prepare('SELECT * FROM students').all();
+  const periodsRaw = db.prepare('SELECT * FROM periods ORDER BY isActive DESC, startDate DESC, createdAt DESC').all();
+  const periods = periodsRaw.map(p => ({
+    ...p,
+    teacherIds: p.teacherIds ? JSON.parse(p.teacherIds) : [],
+    studentIds: p.studentIds ? JSON.parse(p.studentIds) : [],
+    isActive: Boolean(p.isActive),
+    totalClasses: Number(p.totalClasses) || 12,
+  }));
   const attendance = db.prepare('SELECT * FROM attendance ORDER BY date DESC, timestamp DESC').all();
   const homework = db.prepare('SELECT * FROM homework ORDER BY dueDate ASC').all();
   
@@ -349,6 +423,7 @@ export function getAllData() {
 
   return {
     levels,
+    periods,
     teachers,
     students,
     attendance,
@@ -378,8 +453,13 @@ export function saveAllData(data) {
   `);
 
   const insertAttendance = db.prepare(`
-    INSERT OR REPLACE INTO attendance (id, studentId, levelId, date, timestamp, status, checkedInBy, notes)
-    VALUES (@id, @studentId, @levelId, @date, @timestamp, @status, @checkedInBy, @notes)
+    INSERT OR REPLACE INTO attendance (id, studentId, levelId, periodId, date, timestamp, status, checkedInBy, notes)
+    VALUES (@id, @studentId, @levelId, @periodId, @date, @timestamp, @status, @checkedInBy, @notes)
+  `);
+
+  const insertPeriod = db.prepare(`
+    INSERT OR REPLACE INTO periods (id, levelId, name, startDate, endDate, totalClasses, teacherIds, studentIds, isActive, createdAt, updatedAt)
+    VALUES (@id, @levelId, @name, @startDate, @endDate, @totalClasses, @teacherIds, @studentIds, @isActive, @createdAt, @updatedAt)
   `);
 
   const insertHomework = db.prepare(`
@@ -432,11 +512,31 @@ export function saveAllData(data) {
       }
     }
 
+    if (Array.isArray(data.periods)) {
+      db.prepare('DELETE FROM periods').run();
+      for (const p of data.periods) {
+        insertPeriod.run({
+          id: p.id,
+          levelId: p.levelId,
+          name: p.name,
+          startDate: p.startDate || '',
+          endDate: p.endDate || '',
+          totalClasses: Number(p.totalClasses) || 12,
+          teacherIds: JSON.stringify(Array.isArray(p.teacherIds) ? p.teacherIds : []),
+          studentIds: JSON.stringify(Array.isArray(p.studentIds) ? p.studentIds : []),
+          isActive: p.isActive !== false ? 1 : 0,
+          createdAt: p.createdAt || new Date().toISOString(),
+          updatedAt: p.updatedAt || new Date().toISOString(),
+        });
+      }
+    }
+
     if (Array.isArray(data.attendance)) {
       db.prepare('DELETE FROM attendance').run();
       for (const a of data.attendance) {
         insertAttendance.run({
           ...a,
+          periodId: a.periodId || '',
           status: a.status || 'present',
           checkedInBy: a.checkedInBy || 'student_self',
           notes: a.notes || '',
@@ -478,9 +578,16 @@ export function saveAllData(data) {
 }
 
 // Métodos granulares para operaciones rápidas
-export function recordAttendanceRecord({ studentId, levelId, date, status = 'present', checkedInBy = 'student_self', notes = '' }) {
+export function recordAttendanceRecord({ studentId, levelId, periodId = '', date, status = 'present', checkedInBy = 'student_self', notes = '' }) {
   const recordDate = date || new Date().toISOString().slice(0, 10);
   const nowIso = new Date().toISOString();
+
+  // Resolver periodId activo del nivel si no se envió explícitamente
+  let resolvedPeriodId = periodId || '';
+  if (!resolvedPeriodId && levelId) {
+    const activePeriod = db.prepare('SELECT id FROM periods WHERE levelId = ? AND isActive = 1 LIMIT 1').get(levelId);
+    if (activePeriod) resolvedPeriodId = activePeriod.id;
+  }
 
   // Buscar si ya existe registro para este alumno en esa fecha
   const existing = db.prepare('SELECT id FROM attendance WHERE studentId = ? AND date = ?').get(studentId, recordDate);
@@ -488,17 +595,17 @@ export function recordAttendanceRecord({ studentId, levelId, date, status = 'pre
   if (existing) {
     db.prepare(`
       UPDATE attendance
-      SET levelId = ?, status = ?, timestamp = ?, checkedInBy = ?, notes = ?
+      SET levelId = ?, periodId = ?, status = ?, timestamp = ?, checkedInBy = ?, notes = ?
       WHERE id = ?
-    `).run(levelId, status, nowIso, checkedInBy, notes, existing.id);
-    return { id: existing.id, date: recordDate, timestamp: nowIso, updated: true };
+    `).run(levelId, resolvedPeriodId, status, nowIso, checkedInBy, notes, existing.id);
+    return { id: existing.id, date: recordDate, periodId: resolvedPeriodId, timestamp: nowIso, updated: true };
   } else {
     const id = `att-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
     db.prepare(`
-      INSERT INTO attendance (id, studentId, levelId, date, timestamp, status, checkedInBy, notes, createdAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, studentId, levelId, recordDate, nowIso, status, checkedInBy, notes, nowIso);
-    return { id, date: recordDate, timestamp: nowIso, created: true };
+      INSERT INTO attendance (id, studentId, levelId, periodId, date, timestamp, status, checkedInBy, notes, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, studentId, levelId, resolvedPeriodId, recordDate, nowIso, status, checkedInBy, notes, nowIso);
+    return { id, date: recordDate, periodId: resolvedPeriodId, timestamp: nowIso, created: true };
   }
 }
 
@@ -573,6 +680,44 @@ export function deleteTeacherRecord(id) {
     db.prepare('DELETE FROM teachers WHERE id = ?').run(id);
   });
   transaction();
+  return { success: true };
+}
+
+export function savePeriodRecord(period) {
+  const id = period.id || `per-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+  const nowIso = new Date().toISOString();
+  const teacherIds = Array.isArray(period.teacherIds) ? period.teacherIds : [];
+  const studentIds = Array.isArray(period.studentIds) ? period.studentIds : [];
+  const isActive = period.isActive !== false ? 1 : 0;
+
+  const transaction = db.transaction(() => {
+    if (isActive && period.levelId) {
+      db.prepare('UPDATE periods SET isActive = 0 WHERE levelId = ? AND id != ?').run(period.levelId, id);
+    }
+    db.prepare(`
+      INSERT OR REPLACE INTO periods (id, levelId, name, startDate, endDate, totalClasses, teacherIds, studentIds, isActive, createdAt, updatedAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      period.levelId,
+      period.name,
+      period.startDate || '',
+      period.endDate || '',
+      Number(period.totalClasses) || 12,
+      JSON.stringify(teacherIds),
+      JSON.stringify(studentIds),
+      isActive,
+      period.createdAt || nowIso,
+      nowIso
+    );
+  });
+
+  transaction();
+  return { id, ...period };
+}
+
+export function deletePeriodRecord(id) {
+  db.prepare('DELETE FROM periods WHERE id = ?').run(id);
   return { success: true };
 }
 
